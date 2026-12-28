@@ -93,7 +93,7 @@ def chiama_github(token):
         r = urllib.request.Request("https://api.github.com" + percorso, method=metodo, headers={
             "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
         try:
-            with urllib.request.urlopen(r, timeout=30) as ris:
+            with urllib.request.urlopen(r, timeout=30) as ris:  # nosemgrep: dynamic-urllib-use-detected — solo api.github.com
                 dati = ris.read()
                 return ris.status, (json.loads(dati) if dati else None)
         except urllib.error.HTTPError as e:

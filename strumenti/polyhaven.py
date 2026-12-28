@@ -18,7 +18,9 @@ UA = "JJA-VIS-polyhaven/1.0 (+https://jjoeboy93.github.io/JJA-VIS/)"
 DOVE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "modelli", "polyhaven")
 
 def prendi(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=120) as r:
+    # 29/12 (Ares): gli indirizzi dei file li scrive l'API di Poly Haven. Si va solo in https, mai a un file di questo computer.
+    if not url.startswith("https://"): raise ValueError(f"indirizzo non https: {url[:80]}")
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=120) as r:  # nosemgrep: dynamic-urllib-use-detected
         return r.read()
 
 def catalogo():
@@ -60,7 +62,7 @@ def texture(i, f, ris):
         r = ris if ris in m else sorted(m, key=lambda k: int(k.rstrip("k") or 0))[0]
         voce = m[r].get("jpg") or m[r].get("png")
         b = prendi(voce["url"])
-        if voce.get("md5") and hashlib.md5(b).hexdigest() != voce["md5"]: raise RuntimeError(f"md5 diverso per {chiave}")
+        if voce.get("md5") and hashlib.md5(b, usedforsecurity=False).hexdigest() != voce["md5"]: raise RuntimeError(f"md5 diverso per {chiave}")  # nosemgrep: insecure-hash-algorithm-md5 — è l'impronta che pubblicano loro, vede un file rovinato
         est = os.path.splitext(voce["url"])[1]; p = os.path.join(tex, f"{i}_{nome}{est}"); open(p, "wb").write(b); fatte.append(nome)
     if "col" not in fatte: raise RuntimeError("niente mappa del colore")
     return f"{i} (texture {r}: {', '.join(fatte)})"
@@ -79,7 +81,7 @@ def scarica(ids, ris):
             voce = g[r]["gltf"]; tmp = os.path.join("/tmp/polyhaven", i); os.makedirs(tmp, exist_ok=True)
             for rel, ff in [(os.path.basename(voce["url"]), voce)] + list(voce.get("include", {}).items()):
                 b = prendi(ff["url"])
-                if ff.get("md5") and hashlib.md5(b).hexdigest() != ff["md5"]: raise RuntimeError(f"md5 diverso per {rel}")
+                if ff.get("md5") and hashlib.md5(b, usedforsecurity=False).hexdigest() != ff["md5"]: raise RuntimeError(f"md5 diverso per {rel}")  # nosemgrep: insecure-hash-algorithm-md5 — è l'impronta che pubblicano loro, vede un file rovinato
                 p = os.path.join(tmp, rel); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, "wb").write(b)
             fuori = os.path.join(DOVE, f"{i}.glb")
             subprocess.run(["npx", "--yes", "gltf-pipeline@4.1.0", "-i", os.path.join(tmp, os.path.basename(voce["url"])), "-o", fuori], check=True)

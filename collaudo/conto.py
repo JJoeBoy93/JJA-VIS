@@ -80,7 +80,7 @@ LISTINO = {"base": 0, "classica": 0, "avventuriera": 1500, "cavaliere": 2000, **
 LISTINO_DAL_SERVER = None
 try:
     import urllib.request, re as _re
-    _t = urllib.request.urlopen("https://raw.githubusercontent.com/JJoeBoy93/JJA-VIS-Porta/main/citta/listino.js", timeout=15).read().decode()
+    _t = urllib.request.urlopen("https://raw.githubusercontent.com/JJoeBoy93/JJA-VIS-Porta/main/citta/listino.js", timeout=15).read().decode()  # nosemgrep: dynamic-urllib-use-detected — indirizzo fisso
     _d = _re.search(r"const DEI = \[([^\]]*)\]", _t); _dei = _re.findall(r'"([a-z]+)"', _d.group(1)) if _d else []
     _b = _re.search(r"Object\.freeze\(\{(.*?)\.\.\.Object", _t, _re.S)
     LISTINO_DAL_SERVER = {k: int(v) for k, v in _re.findall(r'"([a-z0-9-]+)":\s*(\d+)', _b.group(1))} if _b else {}
