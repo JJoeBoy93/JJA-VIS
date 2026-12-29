@@ -36,7 +36,7 @@ jobs:
 
       - name: il browser
         run: |
-          pip install --quiet playwright==1.56.0 pillow   # pillow: il collaudo della città guarda i colori delle foto
+          pip install --quiet playwright==1.56.0 pillow==13.0.0   # pillow: il collaudo della città guarda i colori delle foto
           python -m playwright install --with-deps chromium
 
       - name: la città insieme (collaudo/insieme.py)
