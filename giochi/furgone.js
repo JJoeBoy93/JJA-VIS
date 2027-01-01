@@ -3,6 +3,7 @@
 // Auto e cantieri non si saltano: lo schianto chiude la partita. La velocità cresce, le file di ostacoli si fanno più fitte
 // e più spesso da due. Ogni fila lascia SEMPRE almeno una corsia libera. Punti: metri/10 + 5 per pacco. Gettoni: punti/10, al massimo 25.
 // Le cose in strada stanno in stato.cose: {tipo, corsia (0 sinistra … 2 destra), y (metri davanti al furgone)}.
+// Il disegno è in 3D (furgone3d.js, 1/1/2027); finché non è pronto, o se il telefono non ce la fa, resta quello piatto qui sotto.
 // Le prove: collaudo/giochi/furgone.mjs.
 
 const CORSIE = 3, ORIZZONTE = 70, MEZZO = 1.6, DIETRO = -6, SALTO = 0.65, PASSO = 1 / 60, DT_MAX = 0.25;
@@ -95,7 +96,7 @@ function avvia(campo, api){
   box.append(tela, comandi); campo.appendChild(box);
   const ctx = tela.getContext("2d");
 
-  const st = {stato:nuovo(), partito:false, pausa:false, fermo:false, raf:0, timer:null, ultimo:0, W:0, H:0, x:null, scossa:0, lampo:0, testo:"", punti:-1};
+  const st = {stato:nuovo(), partito:false, pausa:false, fermo:false, raf:0, timer:null, ultimo:0, W:0, H:0, x:null, scossa:0, lampo:0, testo:"", punti:-1, tre:null, lenti:0};
   const ascolti = [];
   const ascolta = (bersaglio, ev, fa, opz) => { bersaglio.addEventListener(ev, fa, opz); ascolti.push([bersaglio, ev, fa, opz]); };
 
@@ -103,7 +104,7 @@ function avvia(campo, api){
     const r = campo.getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1);
     st.W = Math.max(1, r.width); st.H = Math.max(1, r.height);
     tela.width = Math.round(st.W * dpr); tela.height = Math.round(st.H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); if (st.tre) st.tre.misura(st.W, st.H);
   }
 
   // ── comandi
@@ -236,16 +237,17 @@ function avvia(campo, api){
     ctx.fillStyle = "#e6f6ff"; ctx.font = "500 15px sans-serif"; righe.forEach((r, i) => ctx.fillText(r, W / 2, y + 66 + i * 24));
   }
 
-  function disegna(){
+  function disegna(dt){
     const {W, H} = st;
     ctx.save(); ctx.clearRect(0, 0, W, H);
+    if (st.tre) st.tre.disegna(st.stato, dt, SALTO, st.partito && !st.pausa); else {
     if (st.scossa > 0) ctx.translate((Math.random() - 0.5) * 12 * st.scossa, (Math.random() - 0.5) * 12 * st.scossa);
     disegnaFondo();
     const cose = st.stato.cose.slice().sort((a, b) => b.y - a.y);
     cose.filter(c => c.y >= 0).forEach(disegnaCosa);
     disegnaFurgone();
-    cose.filter(c => c.y < 0).forEach(disegnaCosa);
-    if (st.lampo > 0){ ctx.fillStyle = ORO; ctx.globalAlpha = st.lampo * 0.25; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+    cose.filter(c => c.y < 0).forEach(disegnaCosa); }
+    if (st.lampo > 0){ ctx.fillStyle = ORO; ctx.globalAlpha = st.lampo * (st.tre ? 0.1 : 0.25); ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
     ctx.restore();
     if (!st.partito) cartello("Il furgone in fuga", ["Tocca per partire 🚚", "◀ ▶ cambi corsia · ⤒ salti le transenne", "Prendi i pacchi 📦, evita auto e cantieri"]);
     else if (st.pausa) cartello("In pausa", ["Tocca per ripartire"]);
@@ -274,15 +276,21 @@ function avvia(campo, api){
       }
     }
     st.scossa = Math.max(0, st.scossa - dt * 1.5); st.lampo = Math.max(0, st.lampo - dt * 3);
-    disegna();
+    disegna(dt);
+    // il telefono arranca (sotto 20 fotogrammi al secondo per tre secondi): prima il 3D leggero (niente ombre), poi il disegno
+    // piatto. La partita continua
+    if (st.tre && st.partito && dt > 0){ st.lenti = dt > 0.05 ? st.lenti + dt : Math.max(0, st.lenti - dt); if (st.lenti > 3){ st.lenti = 0; st.tre.ferma(); st.tre = null; if (!st.leggero){ st.leggero = true; accendi3d(); } } }
   }
 
+  function accendi3d(){ if (/\/citta\.html$/.test(location.pathname)) return;   // 1/1/2027: per ora solo nella città di prova (citta-prova.html), finché JJ non la prova dal telefono
+    import("./furgone3d.js").then(m => { if (st.fermo || st.tre) return; const t = m.crea(box, {leggero:!!st.leggero}); t.misura(st.W, st.H); st.tre = t; }).catch(() => {}); }
+  accendi3d();
   misura(); aggiornaBarra();
   api.esito("Tocca la strada per partire.");
   st.raf = requestAnimationFrame(giro);
   return {
     ferma(){
-      st.fermo = true; cancelAnimationFrame(st.raf); clearTimeout(st.timer); if (osserva) osserva.disconnect();
+      st.fermo = true; cancelAnimationFrame(st.raf); clearTimeout(st.timer); if (osserva) osserva.disconnect(); if (st.tre){ st.tre.ferma(); st.tre = null; }
       for (const [b, ev, fa, opz] of ascolti) b.removeEventListener(ev, fa, opz);
       ascolti.length = 0;
     },

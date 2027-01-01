@@ -73,6 +73,15 @@ jobs:
           if [ -n "$ROSSE" ]; then echo "::error::Hera: la pagina è ROSSA —$ROSSE"; exit 1; fi
           echo "::notice::Hera: pagina VERDE (primo, nato, conversazioni, schede, vita, sezioni)"
 
+      - name: i movimenti e il pad (collaudo/movimento.mjs, collaudo/pad.py)
+        run: |
+          # 1/1/2027: la corsa a pesi, l'inerzia, e il pad che preme davvero i tasti nella città
+          (node collaudo/movimento.mjs && python -u collaudo/pad.py) > pad.log 2>&1 || true
+          cat pad.log
+          if ! tail -1 pad.log | grep -qx VERDE; then
+            echo "::error::Hera: il pad è ROSSO — $(grep -E '^  NO' pad.log | head -3 | tr '\n' '|') Ultime righe: $(tail -3 pad.log | tr '\n' '|' | cut -c1-600)"; exit 1; fi
+          echo "::notice::Hera: movimenti e pad VERDE"
+
       - name: la città (collaudo/citta.py)
         run: |
           # niente pipefail: se il collaudo cade, Hera deve arrivare a dire PERCHÉ (i registri da fuori non si leggono)
