@@ -57,6 +57,15 @@ jobs:
             echo "::error::Hera: i giochi in 3D sono ROSSI — $(grep -E '^  NO' palco.log | head -3 | tr '\n' '|') Ultime righe: $(tail -3 palco.log | tr '\n' '|' | cut -c1-600)"; exit 1; fi
           echo "::notice::Hera: giochi in 3D VERDE"
 
+      - name: la resa della città (collaudo/resa.py)
+        run: |
+          # 1/1/2027: bagliore, raggi, riflesso, oggetti uniti, e quanti disegni per fotogramma
+          python -u collaudo/resa.py > resa.log 2>&1 || true
+          cat resa.log
+          if ! tail -1 resa.log | grep -qx VERDE; then
+            echo "::error::Hera: la resa della città è ROSSA — $(grep -E '^  NO' resa.log | head -3 | tr '\n' '|') Ultime righe: $(tail -3 resa.log | tr '\n' '|' | cut -c1-600)"; exit 1; fi
+          echo "::notice::Hera: resa della città VERDE"
+
       - name: la città insieme (collaudo/insieme.py)
         run: |
           # niente pipefail: se il collaudo cade, Hera deve arrivare a dire PERCHÉ (i registri da fuori non si leggono)

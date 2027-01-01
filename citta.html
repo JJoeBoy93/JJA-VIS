@@ -407,6 +407,7 @@ import { GLTFLoader } from "./lib/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "./lib/addons/utils/SkeletonUtils.js";
 import { accendi, LIVELLI as GRAFICHE } from "./lib/luce.js";   // il cielo, le ombre, i materiali, gli aloni (1/1/2027)
 import { vestiStanza } from "./lib/interni.js";   // ogni stanza coi suoi materiali e le sue luci (1/1/2027)
+import {unisci as unisciFermi} from "./lib/unione.js";
 import {dettagli,albero as quercia,pino,materiaFronde,VENTO} from "./lib/quartieri.js";
 import { tronco as troncoVivo } from "./lib/albero.js";
 import { inerzia, insegue, giroCorto, miscela, avanza, fase, versoPesi, PASSI as ANDATE } from "./lib/movimento.js";   // come si muovono le persone (1/1/2027, puro)
@@ -2088,6 +2089,8 @@ function insegna(titolo, sotto, larghezza, colore="#CAF0F8"){
 function facciata(w,h,{muro="#c9b9a0",porta=false,vetrine=0,serranda=false,vetro=false,luce=0.7,seme=1,fine=false,mattoni=false}){
   const k=fine?44:24, cw=Math.max(16,Math.round(w*k)), ch=Math.max(16,Math.round(h*k));
   const c=tela(cw,ch), e=tela(cw,ch), x=c.getContext("2d"), y=e.getContext("2d");
+  // la terza tela: quanto è ruvido (verde) e quanto specchia (blu). Il muro è opaco, i vetri riflettono il cielo
+  const z=fine?tela(cw,ch).getContext("2d"):null; if(z){ z.fillStyle="rgb(0,225,0)"; z.fillRect(0,0,cw,ch); }
   let s=seme*9301; const rnd=()=>((s=(s*9301+49297)%233280)/233280);
   x.fillStyle=muro; x.fillRect(0,0,cw,ch); y.fillStyle="#000"; y.fillRect(0,0,cw,ch);
   if(!fine){ x.fillStyle="rgba(0,0,0,.08)"; for(let r=0;r<ch;r+=12) x.fillRect(0,r,cw,1); }
@@ -2099,7 +2102,7 @@ function facciata(w,h,{muro="#c9b9a0",porta=false,vetrine=0,serranda=false,vetro
   const fin=(fx,fy,fw,fh,acc,col)=>{ if(!fine){ x.fillStyle=acc?(col||"#ffe2a8"):"#0b1a2a"; x.fillRect(fx,fy,fw,fh); x.strokeStyle="rgba(0,0,0,.45)"; x.lineWidth=2; x.strokeRect(fx,fy,fw,fh); if(acc){ y.fillStyle=col||"#ffd9a0"; y.fillRect(fx+2,fy+2,fw-4,fh-4); } return; }
     const b=k*0.09; x.fillStyle="rgba(0,0,0,.32)"; x.fillRect(fx-b*.6,fy+b*.6,fw+b*2.4,fh+b*2.2);   // l'ombra della cornice
     x.fillStyle="#d8cfc0"; x.fillRect(fx-b,fy-b,fw+2*b,fh+2*b); x.fillStyle="#efe7d8"; x.fillRect(fx-b*2,fy+fh+b*.4,fw+4*b,b*1.3);
-    const G=x.createLinearGradient(fx,fy,fx+fw*.4,fy+fh); G.addColorStop(0,acc?"#7a5a34":"#2c4260"); G.addColorStop(.5,acc?"#3b2a18":"#101d30"); G.addColorStop(1,acc?"#1f160d":"#0a1422"); x.fillStyle=G; x.fillRect(fx,fy,fw,fh);
+    const G=x.createLinearGradient(fx,fy,fx+fw*.4,fy+fh); G.addColorStop(0,acc?"#7a5a34":"#8ea4bb"); G.addColorStop(.5,acc?"#3b2a18":"#6f879f"); G.addColorStop(1,acc?"#1f160d":"#566c84"); z.fillStyle=acc?"rgb(0,30,60)":"rgb(0,16,225)"; z.fillRect(fx,fy,fw,fh); x.fillStyle=G; x.fillRect(fx,fy,fw,fh);
     const caldo=col||["#ffcf8a","#ffdba6","#ffc070"][Math.floor(rnd()*3)];
     if(acc){ const E=y.createRadialGradient(fx+fw*(.3+rnd()*.4),fy+fh*.28,fw*.05,fx+fw/2,fy+fh*.45,Math.max(fw,fh)*.85); E.addColorStop(0,"#fff6e2"); E.addColorStop(.35,caldo); E.addColorStop(1,"#3a2410"); y.fillStyle=E; y.fillRect(fx,fy,fw,fh);
       y.fillStyle="rgba(0,0,0,.5)"; const t=rnd(); if(fw<2*k){ const q=fw*(.14+.2*t); y.fillRect(fx,fy,q,fh); y.fillRect(fx+fw-q*.8,fy,q*.8,fh); } else for(let q=0;q<4;q++) y.fillRect(fx+fw*(.06+q*.24),fy+fh*(.62+.1*rnd()),fw*.16,fh*.4); }   // le tende, o la merce in vetrina
@@ -2121,7 +2124,7 @@ function facciata(w,h,{muro="#c9b9a0",porta=false,vetrine=0,serranda=false,vetro
   if(porta){ const pw=1.8*k, ph=2.6*k, px=(cw-pw)/2; x.fillStyle="#06121f"; x.fillRect(px,ch-ph,pw,ph);
     y.strokeStyle="#00B4D8"; y.lineWidth=5; y.strokeRect(px,ch-ph,pw,ph); x.strokeStyle="#00B4D8"; x.lineWidth=5; x.strokeRect(px,ch-ph,pw,ph);
     y.fillStyle="#0a3550"; y.fillRect(px+4,ch-ph+4,pw-8,ph-8); }
-  return {map:tex(c),emi:tex(e)};
+  const M=tex(c); if(z){ M.userData.rm=tex(z.canvas); M.userData.rm.colorSpace=THREE.NoColorSpace; } return {map:M,emi:tex(e)};
 }
 
 
@@ -2466,9 +2469,10 @@ async function costruisci(){
     ALTEZZE.forEach((alto,k)=>{ for(const coi of [false,true]){ const tutti=pezzi[k].filter((_,i)=>(i%2===1)===coi); if(!tutti.length) continue;
       const t=facciata(8,alto,{muro:coi?"#a4684e":"#e9e0d0",luce:0.55,seme:40+k+(coi?9:0),fine:true,mattoni:coi});
       const M=new THREE.MeshLambertMaterial({map:t.map,emissiveMap:t.emi,emissive:0xffffff,emissiveIntensity:0.9}), T=mat(0x4a4642);
-      const scatolone=new THREE.BoxGeometry(8,alto,8), MP=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true}), DP=dettagli(alto,{tetto:coi===(k%2===0)?"falde":"piano",persiana:PERSIANE[(k+(coi?2:0))%4],bottega:TENDE[(k*2+(coi?1:0))%4]});
+      const scatolone=new THREE.BoxGeometry(8,alto,8); { const i=[...scatolone.index.array], f=k=>i.slice(k*6,k*6+6); scatolone.setIndex([...f(0),...f(1),...f(4),...f(5),...f(2),...f(3)]); scatolone.clearGroups(); scatolone.addGroup(0,24,0); scatolone.addGroup(24,12,1); }   // muri e tetti: due disegni, non sei
+      const MP=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true}), DP=dettagli(alto,{tetto:coi===(k%2===0)?"falde":"piano",persiana:PERSIANE[(k+(coi?2:0))%4],bottega:TENDE[(k*2+(coi?1:0))%4]});
       for(const q of ZONE){ const miei=tutti.filter(([x,z])=>inZona(x,z,q)); if(!miei.length) continue;
-      const im=new THREE.InstancedMesh(scatolone,[M,M,T,T,M,M],miei.length), pezzo=new THREE.InstancedMesh(DP,MP,miei.length); pezzo.userData.piatto=true;   // cornici e balconi non fanno ombra: la fa il palazzo
+      const im=new THREE.InstancedMesh(scatolone,[M,T],miei.length), pezzo=new THREE.InstancedMesh(DP,MP,miei.length); pezzo.userData.piatto=true;   // cornici e balconi non fanno ombra: la fa il palazzo
       miei.forEach(([x,z,c],i)=>{ m4.makeTranslation(x,alto/2,z); im.setMatrixAt(i,m4); col.setHex(coi?MATTONI[i%4]:c); im.setColorAt(i,col); m4.makeTranslation(x,0,z); pezzo.setMatrixAt(i,m4);
         solidi.push({x,z,rot:0,w:8,d:8}); occupa(x,z,0,8,8,"isolato"); n++; });
       im.instanceMatrix.needsUpdate=true; im.instanceColor.needsUpdate=true; S.add(im,pezzo); muri.push(im); } } });
@@ -3305,12 +3309,12 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
   const fili=[]; { let k=0; const metti=(r0,r1,n,y,s)=>{ for(let i=0;i<n;i++){ const a=(k*2.39996)%(Math.PI*2), r=Math.sqrt(r0*r0+((k*0.618)%1)*(r1*r1-r0*r0)); k++; fili.push([Math.sin(a)*r,y(r),Math.cos(a)*r,s]); } };
     const Rc=(COLLINA.r**2+COLLINA.h**2)/(2*COLLINA.h); metti(1.2,COLLINA.r-0.05,2600,r=>COLLINA.h-Rc+Math.sqrt(Rc*Rc-r*r)-0.02,0.2);
     for(let i=0;i<5200;i++){ const a=(i*2.39996)%(Math.PI*2), r=Math.sqrt(25.7**2+((i*0.618)%1)*(36.6**2-25.7**2)), x=Math.sin(a)*r, z=Math.cos(a)*r; if(suStrada(x,z)) continue; if(PALAZZI.some(P=>Math.hypot(P.x-x,P.z-z)<(P.w+P.d)/3.2)) continue; fili.push([x,0,z,0.24]); } }
-  const luce=accendi({renderer,S,cielo:vecchioCielo,luci:{emisfero,sole:luna},livello:L0,piazza:scena._piazza,prato:scena._prato,collina:scena._collina,erba:fili});
+  const luce=accendi({renderer,S,cielo:vecchioCielo,luci:{emisfero,sole:luna},livello:L0,piazza:scena._piazza,prato:scena._prato,collina:scena._collina,erba:fili,acqua:scena._acqua});
   luce.metteAloni(scena._lampioni.map(([x,z])=>[x,4.3,z]),{misura:3.6,colore:0xffb566,forza:0.85});
   luce.metteChiazze(scena._lampioni.map(([x,z])=>[x,0,z]),4.2,0x6b3f1c);
   { const a=luce.metteAloni(scena._luciole,{misura:1.15,colore:0x2aa8ff,forza:0.42}); S.remove(a); scena._chioma.add(a); }
   { const m=scena._acqua.material; m.color.set(0x0d5a78); m.roughness=0.08; m.metalness=0.15; m.opacity=0.62; m.emissiveIntensity=0.5; }
-  scena.grafica=()=>luce.livello; scena.mettiGrafica=l=>{ if(GRAFICHE.includes(l)){ luce.metti(l); citta.grafica=l; salva(); } };
+  scena.grafica=()=>luce.livello; scena.resa=()=>luce.resa; scena.mettiGrafica=l=>{ if(GRAFICHE.includes(l)){ luce.metti(l); citta.grafica=l; salva(); } };
   // ══ MIRARE E SPARARE ══ (JJ, 1/1/2027, col pad: L2 mira, R2 spara) — scintille di luce: illuminano, non fanno male a nessuno
   const VEL={x:0,z:0}, MIRA={v:0,voglio:false}; let CAMPO=0;
   const colpi=[], schizzi=[]; let ultimoColpo=0;
@@ -3681,11 +3685,13 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
   renderer.setAnimationLoop(()=>{ if(document.hidden) return; const ora=performance.now(); scena._luci.forEach(l=>{ l.visible=(ora%1400)<700; }); usaPad(ora);
     // mentre si gioca alla Sala la città sotto sta ferma: disegnarle insieme toglieva metà della fluidità al gioco (JJ, 1/1/2027, il serpentone a scatti)
     if($("strato-gioco")){ passoAltri(); fotogrammi++; return; }
+    if(scena._unione&&fotogrammi%6===0) scena._unione.sorveglia();
     passo(); passoAltri(); fotogrammi++; if(fotogrammi===2) apri(); });
   // gli scatti dei primi secondi (JJ, 1/1/2027): la schermata spariva e i materiali si compilavano mentre si camminava. Ora si aspetta
   // che i modelli siano arrivati (al massimo 5 secondi), si prepara tutto e poi si apre. Se qualcosa va storto si apre lo stesso
   async function apri(){ const limite=performance.now()+5000, via=()=>{ $("carica").classList.add("via"); luce.parte(orologio.elapsedTime); scena.aperta=true; };
     try{ while(inArrivo.n>0&&performance.now()<limite) await new Promise(r=>setTimeout(r,120));
+      { const salta=new Set([...toccabili.map(t=>t[0]),...muri,...(scena._luci||[]),...passanti.map(p=>p.m),tu]); luce.passa(); scena._unione=unisciFermi(S,{salta}); }
       await Promise.race([luce.prepara(cam),new Promise(r=>setTimeout(r,Math.max(1500,limite-performance.now())))]); }catch(e){ console.warn("la preparazione della città",e); } via(); }
   scena.pronta=true; scena.fotogrammi=()=>fotogrammi;
 }
