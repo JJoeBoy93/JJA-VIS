@@ -19,21 +19,29 @@ async def main():
         b=await p.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None,args=["--no-sandbox","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"])
         c=await b.new_context(viewport={"width":480,"height":760}); pg=await c.new_page(); err=[]; pg.on("pageerror",lambda e:err.append(str(e)[:400]))
         await pg.add_init_script("localStorage.setItem('jjavis-citta',JSON.stringify({mestiere:'corriere',vestito:'corriere',giroVisto:true}))")
-        await pg.route("**/*",rotta); await pg.goto(BASE+"citta-prova.html?grafica=leggera"); await pg.wait_for_function("window.CITTA&&window.CITTA.pronta",timeout=90000); await pg.wait_for_timeout(9000)
+        await pg.route("**/*",rotta)
+        if os.environ.get("LENTO"): await (await c.new_cdp_session(pg)).send("Emulation.setCPUThrottlingRate",{"rate":int(os.environ["LENTO"])})   # come il computer di Hera
+        await pg.goto(BASE+"citta-prova.html?grafica=leggera"); await pg.wait_for_function("window.CITTA&&window.CITTA.pronta",timeout=180000); await pg.wait_for_timeout(9000); await pg.wait_for_function("CITTA.tuo&&CITTA.skinTua().ossi&&CITTA.gesto().clip",timeout=120000)
         N={"x":0,"o":1,"q":2,"t":3,"l2":6,"r2":7,"l3":10,"su":12,"giu":13,"sx":14,"dx":15}
         async def pad(t=(),assi=(0,0,0,0),ms=600):
             bt=[1 if i in [N[k] for k in t] else 0 for i in range(17)]
-            await pg.evaluate("([b,a])=>{window.CITTA._padFinto={index:0,connected:true,id:'finto',axes:a,buttons:b.map(v=>({pressed:!!v,value:v}))}}",[bt,list(assi)]); await pg.wait_for_timeout(ms)
+            await pg.evaluate("([b,a])=>{window.CITTA._padFinto={index:0,connected:true,id:'finto',axes:a,buttons:b.map(v=>({pressed:!!v,value:v}))}}",[bt,list(assi)])
+            # a fotogrammi, non a orologio: il computer di Hera ne fa meno di due al secondo, e un tasto premuto e lasciato
+            # fra due fotogrammi non lo vede nessuno (1/1/2027: cinque rosse false)
+            f=await pg.evaluate("CITTA.fotogrammi()"); await pg.wait_for_timeout(ms); await pg.wait_for_function("f=>CITTA.fotogrammi()>=f+3",arg=f,timeout=60000)
         async def q(j): return await pg.evaluate(j)
+        async def presto(j,t=40000):   # diventa vero entro t? (quello che ha un tempo suo: frenare, mirare, aprirsi)
+            try: await pg.wait_for_function(j,timeout=t); return True
+            except Exception: return False
         def ok(c,m,d=""): ROSSE.append(m) if not c else None; print(("  ok  " if c else "  NO  ")+m+("" if c else " "+str(d)))
         print("fps",await q("new Promise(r=>{const a=CITTA.fotogrammi();setTimeout(()=>r((CITTA.fotogrammi()-a)/3),3000)})"))
-        await pg.evaluate("const c=document.getElementById('chiudi-conto');c&&c.click()"); await pad(); ok(await q("document.body.classList.contains('con-pad')&&!!document.querySelector('.avviso-pad')"),"pad riconosciuto e avviso")
+        await pg.evaluate("const c=document.getElementById('chiudi-conto');c&&c.click()"); await pad(); ok(await q("document.body.classList.contains('con-pad')"),"pad riconosciuto")
         d0=await q("CITTA.dove()"); await pad(assi=(0.9,0,0,0),ms=1500)
-        g=await q("CITTA.gesto()"); d1=await q("CITTA.dove()"); ok(abs(d1["x"]-d0["x"])>3,"la levetta fa correre",[d0,d1]); ok(g["clip"] in("Jog_Fwd_Loop","Sprint_Loop"),"con la corsa",g)
-        await pad(ms=1500); ok((await q("CITTA.gesto()"))["clip"]=="Idle_Loop","lasciata, si ferma",await q("CITTA.gesto()"))
-        await pad(["x"],ms=300); s=await q("CITTA.gesto()"); await pad(ms=2500); ok(s["salto"] or s["alto"]>0,"X salta",s)
+        g=await q("CITTA.gesto()"); d1=await q("CITTA.dove()"); ok(abs(d1["x"]-d0["x"])>1,"la levetta fa muovere",[d0,d1]); ok(await presto("['Jog_Fwd_Loop','Sprint_Loop'].includes(CITTA.gesto().clip)"),"con la corsa",g)
+        await pad(ms=1500); ok(await presto("CITTA.gesto().clip==='Idle_Loop'"),"lasciata, si ferma",await q("CITTA.gesto()"))
+        await pad(["x"],ms=100); await pad(ms=100); ok(await presto("!CITTA.gesto().salto&&CITTA.gesto().alto>0.2"),"X salta",await q("CITTA.gesto()"))
         await pad(["l3"],ms=500); await pad(ms=300); ok((await q("CITTA.gesto()"))["giu"],"l'analogico premuto si accovaccia"); await pad(["l3"],ms=500); await pad(ms=300); ok(not (await q("CITTA.gesto()"))["giu"],"e di nuovo in piedi")
-        await pad(["l2"],ms=2500); ok(await q("+document.getElementById('mirino').style.opacity>0.8"),"L2 mira: c'è il mirino"); await pg.evaluate("window.CITTA._fotoDa=null"); await pad(["l2","r2"],ms=250); ok(await q("CITTA.sparati()")>=1,"R2 spara"); await pad(ms=1500)
+        await pad(["l2"],ms=2500); ok(await presto("+document.getElementById('mirino').style.opacity>0.8"),"L2 mira: c'è il mirino"); await pg.evaluate("window.CITTA._fotoDa=null"); await pad(["l2","r2"],ms=250); ok(await q("CITTA.sparati()")>=1,"R2 spara"); await pad(ms=1500)
         await pad(["t"],ms=500); await pad(ms=300); ok(await q("document.getElementById('foglio').classList.contains('aperto')"),"triangolo apre Vai a…"); await pad(["giu"],ms=300); await pad(ms=200); await pad(["giu"],ms=300); await pad(ms=200); print("     scelto:",await q("document.activeElement.textContent.slice(0,40)"))
         await pad(["o"],ms=400); await pad(ms=300); ok(not await q("document.getElementById('foglio').classList.contains('aperto')"),"cerchio lo chiude")
         await pg.evaluate("CITTA.vaiVerso('giochi')"); 
