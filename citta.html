@@ -3630,11 +3630,11 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
     if(qui){ const a=qui.getBoundingClientRect(), cx=a.left+a.width/2, cy=a.top+a.height/2, [dx,dy]=f.su?[0,-1]:f.giu?[0,1]:f.sinistra?[-1,0]:[1,0]; let m=Infinity; n=qui;
       for(const o of v){ if(o===qui) continue; const b=o.getBoundingClientRect(), x=b.left+b.width/2-cx, y=b.top+b.height/2-cy, av=x*dx+y*dy, lat=Math.abs(x*dy)+Math.abs(y*dx); if(av<3) continue; const p=av+lat*2.2; if(p<m){ m=p; n=o; } } }
     n.focus({preventScroll:true}); n.scrollIntoView({block:"nearest"}); }
-  function manda(tipo,key){ document.dispatchEvent(new KeyboardEvent(tipo,{key,bubbles:true,cancelable:true})); }
+  function tastoFinto(tipo,key){ document.dispatchEvent(new KeyboardEvent(tipo,{key,bubbles:true,cancelable:true})); }
   function avvisoPad(nome){ const d=el("div",{class:"avviso-pad"}, el("b",{testo:"🎮 Pad collegato"}), el("span",{testo:"✕ salta · L3 accovacciati · ◻ interagisci · ◯ indietro · L2 mira · R2 spara · △ vai a…"})); document.body.append(d); setTimeout(()=>d.remove(),7000); }
   function usaPad(ora){ const dt=Math.min(0.1,(ora-padT)/1000); padT=ora; let lista=null; try{ lista=navigator.getGamepads?navigator.getGamepads():null; }catch(_){}
     const P=PADS.leggi(scena._padFinto?[scena._padFinto]:lista, ora);
-    if(!P.c){ if(padPrima){ padPrima=false; document.body.classList.remove("con-pad"); stato.jx=stato.jy=0; MIRA.voglio=false; for(const k in tastiGioco) if(tastiGioco[k]) manda("keyup",k); tastiGioco={}; if(cursore){ cursore.remove(); cursore=null; } } return; }
+    if(!P.c){ if(padPrima){ padPrima=false; document.body.classList.remove("con-pad"); stato.jx=stato.jy=0; MIRA.voglio=false; for(const k in tastiGioco) if(tastiGioco[k]) tastoFinto("keyup",k); tastiGioco={}; if(cursore){ cursore.remove(); cursore=null; } } return; }
     if(!padPrima){ padPrima=true; document.body.classList.add("con-pad"); avvisoPad(P.nome); nascondiAiuto(); }
     const gioco=$("strato-gioco"), g=P.giu;
     if(gioco){ MIRA.voglio=false; stato.jx=stato.jy=0; const G=scena._gioco||{}, mappa=NEI_GIOCHI[G.id]||NEI_GIOCHI._;
@@ -3646,8 +3646,8 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
         const c=cursore, sv=c.giu?420:760; c.x=Math.max(4,Math.min(innerWidth-4,c.x+(P.sx[0]+P.dx[0])*sv*dt)); c.y=Math.max(4,Math.min(innerHeight-4,c.y+(P.sx[1]+P.dx[1])*sv*dt)); c.style.transform=`translate(${c.x}px,${c.y}px)`;
         const premi=!!(P.tenuto.x||P.tenuto.r2), ev=(t,su)=>su&&su.dispatchEvent(new PointerEvent(t,{pointerId:77,pointerType:"touch",isPrimary:true,bubbles:true,cancelable:true,clientX:c.x,clientY:c.y,buttons:premi?1:0}));
         if(premi&&!c.giu){ c.giu=document.elementFromPoint(c.x,c.y); ev("pointerdown",c.giu); if(c.giu&&c.giu.tagName==="BUTTON"&&c.giu.isConnected) c.giu.click(); } else if(premi) ev("pointermove",c.giu); else if(c.giu){ ev("pointerup",c.giu); c.giu=null; } return; }
-      for(const n in mappa){ const giuOra=!!(P.dir[n]!==undefined?P.dir[n]:P.tenuto[n]), k=mappa[n]; const altri=Object.keys(mappa).some(m=>m!==n&&mappa[m]===k&&(P.dir[m]!==undefined?P.dir[m]:P.tenuto[m])); const v=giuOra||altri; if(v&&!tastiGioco[k]) manda("keydown",k); else if(!v&&tastiGioco[k]) manda("keyup",k); tastiGioco[k]=v; } return; }
-    if(cursore){ cursore.remove(); cursore=null; } for(const k in tastiGioco) if(tastiGioco[k]) manda("keyup",k); tastiGioco={};
+      for(const n in mappa){ const giuOra=!!(P.dir[n]!==undefined?P.dir[n]:P.tenuto[n]), k=mappa[n]; const altri=Object.keys(mappa).some(m=>m!==n&&mappa[m]===k&&(P.dir[m]!==undefined?P.dir[m]:P.tenuto[m])); const v=giuOra||altri; if(v&&!tastiGioco[k]) tastoFinto("keydown",k); else if(!v&&tastiGioco[k]) tastoFinto("keyup",k); tastiGioco[k]=v; } return; }
+    if(cursore){ cursore.remove(); cursore=null; } for(const k in tastiGioco) if(tastiGioco[k]) tastoFinto("keyup",k); tastiGioco={};
     // un menù aperto: le frecce scelgono, X o quadrato premono, cerchio chiude
     const pannello=["conto","nova","insieme"].find(i=>!$(i).hidden), casa=pannello?$(pannello):dialogoAperto?$("dialogo"):cartaAperta?$("stanza"):fogliAperto?$("foglio"):null;
     if(casa){ MIRA.voglio=false; if(!dialogoAperto) stato.jx=stato.jy=0; if(Object.keys(P.freccia).length) spostaScelta(casa,P.freccia);

@@ -15,4 +15,10 @@ const finto=(premuti={},assi=[0,0,0,0],altro={})=>({index:0,connected:true,id:"f
 ok(leva(.1,.1)[0]===0&&Math.hypot(...leva(1,0))>=.99&&leva(.2,0)[0]<.08,"zona morta senza scatto");
 { const P=nuovoPad(); let n=0; for(let t=0;t<1000;t+=16) if(P.leggi([finto({giu:1})],t).freccia.giu) n++; ok(n>=5&&n<=7,"nei menù la freccia tenuta ripete, con calma",n); }
 for(const g of ["raffica","furgone","incastri","inalto","mattoni","spazio","serpente"]){ const s=readFileSync(new URL(`../giochi/${g}.js`,import.meta.url),"utf8"), m=NEI_GIOCHI[g]||NEI_GIOCHI._; const manca=["sinistra","destra"].filter(k=>!s.includes(m[k])); ok(!manca.length,`${g}: capisce i tasti che il pad gli manda`,manca); }
+// due funzioni con lo stesso nome nello stesso blocco: JavaScript tace e tiene la seconda. L'1/1/2027 la «manda» del pad aveva
+// preso il posto della «manda» della chat: niente messaggi e niente posizioni agli altri. Il blocco si legge dal rientro
+function doppioni(testo){ const visti=[], fuori=[]; for(const r of testo.split("\n")){ if(!r.trim()||r.trim().startsWith("//")) continue; const q=r.match(/^ */)[0].length; visti.length=Math.min(visti.length,q+1);
+  const m=r.match(/^ *(?:async )?function\*? ?([\w$]+)/); if(m){ const S=visti[q]=visti[q]||new Set(); if(S.has(m[1])) fuori.push(m[1]); S.add(m[1]); } } return fuori; }
+ok(doppioni("function a(){\n  function manda(o){ }\n  x();\n  function manda(t){ }\n}").join()==="manda"&&!doppioni("function a(){\n  function f(){ }\n}\nfunction b(){\n  function f(){ }\n}").length,"il controllo dei doppioni li trova, e solo quelli veri");
+{ const d=doppioni(readFileSync(new URL("../citta.html",import.meta.url),"utf8")); ok(!d.length,"citta.html: nessuna funzione ne copre un'altra con lo stesso nome",d); }
 console.log(no?`\nROSSO ${no}`:"\nVERDE"); process.exit(no?1:0);
