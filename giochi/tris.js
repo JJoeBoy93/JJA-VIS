@@ -63,10 +63,16 @@ const STILE = `
 .tris .tris-livelli b{font:800 20px/1.1 var(--f-titoli)}
 .tris .tris-livelli span{font:400 13px/1.35 var(--f-mono);color:var(--tenue)}
 .tris .tris-griglia{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(92vw,52vh,380px);aspect-ratio:1}
-.tris .tris-cella{min-width:80px;min-height:80px;background:#0b1a2a;border:2px solid #1f3a52;color:#e6f6ff;font:800 clamp(44px,14vw,72px)/1 var(--f-titoli);cursor:pointer;padding:0;touch-action:manipulation}
-.tris .tris-cella[data-segno="X"]{color:var(--accento)}
-.tris .tris-cella[data-segno="O"]{color:var(--oro)}
-.tris .tris-cella.vince{background:color-mix(in srgb,var(--oro) 28%,#0b1a2a);border-color:var(--oro);box-shadow:0 0 18px var(--oro)}
+.tris .tris-griglia{gap:12px;padding:16px;box-sizing:border-box;border-radius:26px;background:linear-gradient(160deg,#9a6a3c,#5f3b1c 60%,#7b4f28);box-shadow:0 26px 44px rgba(0,0,0,.6),inset 0 3px 2px rgba(255,226,180,.55),inset 0 -8px 14px rgba(40,18,4,.7)}
+.tris .tris-cella{position:relative;min-width:0;min-height:0;border:0;border-radius:16px;background:radial-gradient(circle at 50% 30%,#4a2c14,#2b1708);box-shadow:inset 0 7px 12px rgba(0,0,0,.75),inset 0 -2px 2px rgba(255,214,160,.25);color:transparent;font-size:0;cursor:pointer;padding:0;touch-action:manipulation}
+.tris .tris-cella[data-segno]::before,.tris .tris-cella[data-segno]::after{content:"";position:absolute;animation:tris-cade .38s cubic-bezier(.2,1.6,.4,1) both}
+.tris .tris-cella[data-segno="X"]::before,.tris .tris-cella[data-segno="X"]::after{left:12%;right:12%;top:39%;height:22%;border-radius:99px;background:linear-gradient(180deg,#9feaff,#12a5dc 45%,#06628f);box-shadow:0 9px 12px rgba(0,0,0,.55),inset 0 3px 3px rgba(255,255,255,.65);--g:45deg;transform:rotate(45deg)}
+.tris .tris-cella[data-segno="X"]::after{--g:-45deg;transform:rotate(-45deg);animation-delay:.07s}
+.tris .tris-cella[data-segno="O"]::before{inset:13%;border-radius:50%;background:radial-gradient(circle,transparent 42%,#a87400 43%,#ffd21a 50%,#fff0a0 56%,#ffc61a 62%,#a87400 69%,transparent 70%);filter:drop-shadow(0 8px 7px rgba(0,0,0,.6));--g:0deg}
+.tris .tris-cella[data-segno="O"]::after{display:none}
+@keyframes tris-cade{from{opacity:0;transform:translateY(-34px) scale(1.7) rotate(var(--g))}to{opacity:1;transform:rotate(var(--g))}}
+@media (prefers-reduced-motion:reduce){.tris .tris-cella::before,.tris .tris-cella::after{animation:none!important}}
+.tris .tris-cella.vince{background:radial-gradient(circle,#ffe27a,#c98a10);box-shadow:0 0 26px #ffd60a,inset 0 3px 6px rgba(120,70,0,.6)}
 .tris .tris-cella:disabled{cursor:default}
 .tris .tris-riga{font:500 14px/1.4 var(--f-mono);color:var(--tenue);text-align:center;margin:0}`;
 

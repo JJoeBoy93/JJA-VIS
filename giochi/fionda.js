@@ -1,4 +1,4 @@
-// ── La fionda (Sala giochi): a sinistra una fionda, a destra i fortini di legno, pietra e ghiaccio con dentro i mostriciattoli verdi.
+// ── La fionda (Sala giochi): a sinistra una fionda, a destra i fortini di legno, pietra e ghiaccio con dentro i mostriciattoli viola.
 // Si tira indietro col dito e si lascia: il sasso vola con la gravità. 3-5 lanci per livello, 8 livelli fatti a mano.
 // Sassi speciali: «tre» (toccando lo schermo in volo si divide in tre), «veloce» (toccando in volo accelera), «pesante» (sfonda la pietra).
 //
@@ -239,13 +239,13 @@ function avvia(campo, api){
   campo.textContent = ""; campo.appendChild(cv);
   const ctx = cv.getContext("2d");
   let s = nuovaPartita(), vista = "pronto", raf = 0, prima = 0, fermo = false, dpr = 1, l = W, a = H, k = 1, ox = 0, oy = 0;
-  let tira = null, banner = null, particelle = [], scritte = {punti:-1, tempo:""}, concluso = false;
+  let tre = null, accaduti = [], tira = null, banner = null, particelle = [], scritte = {punti:-1, tempo:""}, concluso = false;
 
   function misura(){
     const r = campo.getBoundingClientRect(); l = Math.max(240, r.width || 390); a = Math.max(360, r.height || 700);
     dpr = Math.min(3, window.devicePixelRatio || 1);
     cv.width = Math.round(l * dpr); cv.height = Math.round(a * dpr);
-    k = Math.min(l / W, a / H); ox = (l - W * k) / 2; oy = a - H * k;
+    k = Math.min(l / W, a / H); ox = (l - W * k) / 2; oy = a - H * k; if (tre) tre.misura(l, a, ox, oy, k);
   }
   misura();
   const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => misura()) : null;
@@ -280,9 +280,9 @@ function avvia(campo, api){
   function scintille(x, y, n, colore){
     for (let i = 0; i < n; i++){ const ang = Math.random() * 6.28, v = 40 + Math.random() * 180; particelle.push({x, y, vx:Math.cos(ang) * v, vy:Math.sin(ang) * v - 60, vita:0.7, colore}); }
   }
-  function racconta(eventi){
+  function racconta(eventi){ accaduti.push(...eventi);
     for (const e of eventi){
-      if (e.tipo === "mostro"){ scintille(e.x, e.y, 16, "#7bd63a"); api.esito("Mostriciattolo giù! +500"); }
+      if (e.tipo === "mostro"){ scintille(e.x, e.y, 16, "#a878ee"); api.esito("Mostriciattolo giù! +500"); }
       else if (e.tipo === "rotto") scintille(e.x, e.y, 6, COLORE_MAT[e.m][1]);
       else if (e.tipo === "divide" || e.tipo === "scatto") scintille(e.x, e.y, 8, C.oro);
     }
@@ -307,8 +307,8 @@ function avvia(campo, api){
   function rettangolo(c){
     const x = c.x - c.w / 2, y = c.y - c.h / 2;
     if (c.m === "mostro"){
-      ctx.fillStyle = "#4fb72f"; ctx.beginPath(); ctx.arc(c.x, c.y + 1, 13, 0, 6.29); ctx.fill();
-      ctx.fillStyle = "#7bd63a"; ctx.beginPath(); ctx.arc(c.x - 3, c.y - 3, 7, 0, 6.29); ctx.fill();
+      ctx.fillStyle = "#7a3fc8"; ctx.beginPath(); ctx.arc(c.x, c.y + 1, 13, 0, 6.29); ctx.fill();
+      ctx.fillStyle = "#a878ee"; ctx.beginPath(); ctx.arc(c.x - 3, c.y - 3, 7, 0, 6.29); ctx.fill();
       ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(c.x - 5, c.y - 2, 4, 0, 6.29); ctx.arc(c.x + 5, c.y - 2, 4, 0, 6.29); ctx.fill();
       ctx.fillStyle = "#12202e"; ctx.beginPath(); ctx.arc(c.x - 4, c.y - 1, 1.8, 0, 6.29); ctx.arc(c.x + 6, c.y - 1, 1.8, 0, 6.29); ctx.fill();
       ctx.strokeStyle = "#12202e"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(c.x, c.y + 6, 4, 0.2, 2.9); ctx.stroke();
@@ -339,8 +339,15 @@ function avvia(campo, api){
     return () => { ctx.strokeStyle = C.oro; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(dx + 4, A.y - 4); ctx.lineTo(pouch.x, pouch.y); ctx.stroke(); ctx.lineCap = "butt"; };
   }
 
+  const dim = () => tre && tre.misura(l, a, ox, oy, k);
+  // il 3D (palco3d.js, scene3d.js): finché non è pronto, o se il telefono non ce la fa, resta il disegno piatto qui sotto
+  import("./palco3d.js").then(m => m.monta("fionda", campo, cv)).then(t => { if (fermo) t.ferma(); else { tre = t; dim(); } }).catch(() => {});
   function disegna(dt){
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (tre){ let pouch = {x:ANCORA.x, y:ANCORA.y}; const v = tira && vista === "gioco" ? velocitaTiro(tira) : null;
+      if (v){ const T = Math.hypot(tira.dx, tira.dy), c = Math.min(T, MAXT) / T; pouch = {x:ANCORA.x + tira.dx * c, y:ANCORA.y + tira.dy * c}; }
+      if (!tre.disegna({s, pouch, mira:v ? traiettoria(tira) : null, eventi:accaduti, raggi:SASSI}, dt)){ tre.ferma(); tre = null; } } accaduti = [];
+    if (tre){ ctx.clearRect(0, 0, l, a); particelle = []; } else {
     const cielo = ctx.createLinearGradient(0, 0, 0, a); cielo.addColorStop(0, "#050d18"); cielo.addColorStop(1, "#0d2c45");
     ctx.fillStyle = cielo; ctx.fillRect(0, 0, l, a);
     ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * oy);
@@ -359,6 +366,7 @@ function avvia(campo, api){
     for (const p of s.sassi) sasso(p);
     for (const p of particelle){ p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt; p.vita -= dt; ctx.globalAlpha = Math.max(0, p.vita / 0.7); ctx.fillStyle = p.colore; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
     particelle = particelle.filter(p => p.vita > 0 && p.y < TERRA + 20); ctx.globalAlpha = 1;
+    }
     // interfaccia, in pixel dello schermo
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     s.lanci.forEach((t, i) => { ctx.fillStyle = COLORE_SASSO[t]; ctx.globalAlpha = i === 0 ? 1 : 0.6; ctx.beginPath(); ctx.arc(22 + i * 26, 26, i === 0 ? 10 : 8, 0, 6.29); ctx.fill(); });
@@ -390,7 +398,7 @@ function avvia(campo, api){
 
   return {
     ferma(){
-      fermo = true; cancelAnimationFrame(raf);
+      fermo = true; if (tre) tre.ferma(); cancelAnimationFrame(raf);
       if (ro) ro.disconnect(); else window.removeEventListener("resize", misura);
       cv.removeEventListener("pointerdown", giu); cv.removeEventListener("pointermove", sposta);
       cv.removeEventListener("pointerup", su); cv.removeEventListener("pointercancel", su);
@@ -402,6 +410,6 @@ function avvia(campo, api){
 
 export const gioco = {
   id:"fionda", nome:"La fionda", cabinato:{schermo:"SASSI", colore:"#FFD60A"},
-  regole:"Trascina il dito all'indietro e lascia: il sasso parte, e più tiri più va lontano (guida i puntini). Fai cadere i mostriciattoli verdi dai fortini: il ghiaccio si rompe con poco, il legno con un colpo forte, la pietra quasi mai. Hai 3-5 sassi per livello, 8 livelli. Più avanti: il sasso che si divide in tre (toccalo in volo), quello che accelera (toccalo in volo) e quello pesante che sfonda la pietra. Mostriciattolo 500 punti, blocco rotto 50, ogni sasso avanzato 1000. Un gettone ogni 1000 punti, fino a 25 a partita.",
+  regole:"Trascina il dito all'indietro e lascia: il sasso parte, e più tiri più va lontano (guida i puntini). Fai cadere i mostriciattoli viola dai fortini: il ghiaccio si rompe con poco, il legno con un colpo forte, la pietra quasi mai. Hai 3-5 sassi per livello, 8 livelli. Più avanti: il sasso che si divide in tre (toccalo in volo), quello che accelera (toccalo in volo) e quello pesante che sfonda la pietra. Mostriciattolo 500 punti, blocco rotto 50, ogni sasso avanzato 1000. Un gettone ogni 1000 punti, fino a 25 a partita.",
   massimo:25, gettoni, avvia,
 };

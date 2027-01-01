@@ -277,14 +277,14 @@ function avvia(campo, api){
   campo.textContent = ""; campo.appendChild(cv);
   const ctx = cv.getContext("2d");
   let s = nuovaPartita(), fase = "pronto", raf = 0, prima = 0, timerFine = 0, fermo = false, dpr = 1;
-  let l = 390, a = 700, hm = 350, k = 0.875, visW = 445, cam = 0, bott = [], particelle = [], granataSosp = false, scritte = {punti:-1, tempo:""};
+  let tre = null, accaduti = [], l = 390, a = 700, hm = 350, k = 0.875, visW = 445, cam = 0, bott = [], particelle = [], granataSosp = false, scritte = {punti:-1, tempo:""};
   const toccati = new Map(), tasti = {};
 
   function misura(){
     const r = campo.getBoundingClientRect(); l = Math.max(240, r.width || 390); a = Math.max(360, r.height || 700);
     dpr = Math.min(3, window.devicePixelRatio || 1);
     cv.width = Math.round(l * dpr); cv.height = Math.round(a * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    hm = Math.round(a * 0.5); k = hm / H; visW = l / k;
+    hm = Math.round(a * 0.5); k = hm / H; visW = l / k; if (tre) tre.misura(l, hm, 0, 0, k);
     const m = 8, y0 = hm + 10, ah = a - hm - 18, rg = ah * 0.28, y1 = y0 + rg + m, h2 = ah - rg - m, q = l * 0.25;
     bott = [{k:"sx", x:m, y:y1, w:q - m * 1.5, h:h2}, {k:"dx", x:q + m * 0.5, y:y1, w:q - m * 1.5, h:h2},
       {k:"salta", x:l * 0.5 + m * 0.5, y:y1, w:l * 0.22 - m, h:h2, t:"SALTA"}, {k:"spara", x:l * 0.72 + m * 0.5, y:y1, w:l * 0.28 - m * 1.5, h:h2, t:"SPARA"},
@@ -438,10 +438,15 @@ function avvia(campo, api){
     const ar = arma(s); ctx.fillText(`Granate ${s.granate}`, 12, y + 24);
     ctx.fillStyle = ar.tipo === "pistola" ? C.tenue : C.oro; ctx.fillText(ar.tipo === "pistola" ? ar.nome : `${ar.nome} ${Math.ceil(s.arma.fino - s.t)}s`, 12, y + 44);
   }
+  // il 3D (palco3d.js, scene3d.js): finché non è pronto, o se il telefono non ce la fa, resta il disegno piatto qui sotto
+  import("./palco3d.js").then(m => m.monta("raffica", campo, cv)).then(t => { if (fermo) t.ferma(); else { tre = t; misura(); } }).catch(() => {});
   function disegna(dt){
-    ctx.fillStyle = C.fondo; ctx.fillRect(0, 0, l, a);
+    ctx.clearRect(0, 0, l, a);
     const bersaglioCam = limita(s.soldato.x - visW * 0.38, 0, Math.max(0, s.lunghezza + 40 - visW));
     cam += (bersaglioCam - cam) * Math.min(1, 10 * dt) || 0;
+    if (tre && !tre.disegna({s, cam, vis:visW, eventi:accaduti, COL:COL_COSA}, dt)){ tre.ferma(); tre = null; } accaduti = [];
+    if (!tre){
+    ctx.fillStyle = C.fondo; ctx.fillRect(0, 0, l, a);
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, l, hm); ctx.clip(); ctx.scale(k, k);
     sfondo(); suolo(); oggetti();
     for (const n of s.nemici){ if (sx(n.x) < -60 || sx(n.x) > visW + 60) continue; (n.tipo === "robot" ? robot : n.tipo === "drone" ? drone : torretta)(n); }
@@ -449,7 +454,8 @@ function avvia(campo, api){
     soldato(); colpi();
     for (const p of particelle){ p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; p.vita -= dt; ctx.globalAlpha = Math.max(0, p.vita / 0.6); ctx.fillStyle = p.colore; ctx.fillRect(sx(p.x) - 2, p.y - 2, 4, 4); }
     particelle = particelle.filter(p => p.vita > 0); ctx.globalAlpha = 1;
-    ctx.restore();
+    ctx.restore(); } else particelle = [];
+    if (tre && s.capo && Math.abs(s.capo.x - cam - visW / 2) < visW){ const x = (s.capo.x - cam - 65) * k, y = (s.capo.y - 84) * k; ctx.fillStyle = "#13283b"; ctx.fillRect(x, y, 130 * k, 7); ctx.fillStyle = C.oro; ctx.fillRect(x, y, 130 * k * Math.max(0, s.capo.vita) / s.capo.max, 7); }
     // pausa
     if (fase === "gioco"){ ctx.fillStyle = "rgba(19,40,59,.85)"; ctx.fillRect(l - 54, 10, 44, 44); ctx.fillStyle = C.tenue; ctx.fillRect(l - 40, 22, 6, 20); ctx.fillRect(l - 30, 22, 6, 20); }
     comandiGrafici();
@@ -463,7 +469,7 @@ function avvia(campo, api){
     if (fermo) return;
     const dt = prima ? Math.min(0.05, (ora - prima) / 1000) : 0; prima = ora;
     if (fase === "gioco" && dt > 0){
-      s = avanza(s, dt, comandi()); granataSosp = false; racconta(s.eventi); scriviBarra();
+      s = avanza(s, dt, comandi()); granataSosp = false; racconta(s.eventi); accaduti.push(...s.eventi); scriviBarra();
       if (s.finito){ fase = "fine"; toccati.clear(); api.esito(`Partita finita al livello ${s.livello}.`); timerFine = setTimeout(() => { if (!fermo) api.fine(s.punti); }, 1500); }
     }
     disegna(dt);
@@ -474,7 +480,7 @@ function avvia(campo, api){
 
   return {
     ferma(){
-      fermo = true; cancelAnimationFrame(raf); clearTimeout(timerFine);
+      fermo = true; if (tre) tre.ferma(); cancelAnimationFrame(raf); clearTimeout(timerFine);
       if (ro) ro.disconnect(); else window.removeEventListener("resize", misura);
       cv.removeEventListener("pointerdown", giu); cv.removeEventListener("pointermove", sposta);
       cv.removeEventListener("pointerup", su); cv.removeEventListener("pointercancel", su);

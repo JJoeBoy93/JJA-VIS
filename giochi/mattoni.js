@@ -205,13 +205,13 @@ function avvia(campo, api){
   campo.textContent = ""; campo.appendChild(cv);
   const ctx = cv.getContext("2d");
   let s = nuovaPartita(), fase = "pronto", raf = 0, prima = 0, timerFine = 0, fermo = false, dpr = 1, cw = 390, ch = 700, sc = 1, ox = 0, oy = 0;
-  let trascina = null, tasti = {sx:false, dx:false}, particelle = [], scritte = {punti:-1, tempo:""};
+  let tre = null, accaduti = [], trascina = null, tasti = {sx:false, dx:false}, particelle = [], scritte = {punti:-1, tempo:""};
 
   function misura(){
     const r = campo.getBoundingClientRect(); cw = Math.max(240, r.width || 390); ch = Math.max(360, r.height || 700);
     dpr = Math.min(3, window.devicePixelRatio || 1);
     cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
-    sc = Math.min(cw / W, ch / H); ox = (cw - W * sc) / 2; oy = (ch - H * sc) / 2;
+    sc = Math.min(cw / W, ch / H); ox = (cw - W * sc) / 2; oy = (ch - H * sc) / 2; if (tre) tre.misura(cw, ch, ox, oy, sc);
   }
   misura();
 
@@ -268,10 +268,14 @@ function avvia(campo, api){
   const rett = (x, y, w, h, rr) => { ctx.beginPath(); ctx.moveTo(x + rr, y); ctx.arcTo(x + w, y, x + w, y + h, rr); ctx.arcTo(x + w, y + h, x, y + h, rr);
     ctx.arcTo(x, y + h, x, y, rr); ctx.arcTo(x, y, x + w, y, rr); ctx.closePath(); };
 
+  // il 3D (palco3d.js, scene3d.js): finché non è pronto, o se il telefono non ce la fa, resta il disegno piatto qui sotto
+  import("./palco3d.js").then(m => m.monta("mattoni", campo, cv)).then(t => { if (fermo) t.ferma(); else { tre = t; misura(); } }).catch(() => {});
   function disegna(dt){
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = C.fondo; ctx.fillRect(0, 0, cw, ch);
+    if (tre && !tre.disegna({s, eventi:accaduti}, dt)){ tre.ferma(); tre = null; } accaduti = [];
+    if (tre) ctx.clearRect(0, 0, cw, ch); else { ctx.fillStyle = C.fondo; ctx.fillRect(0, 0, cw, ch); }
     ctx.save(); ctx.translate(ox, oy); ctx.scale(sc, sc);
+    if (!tre){
     ctx.fillStyle = C.campo; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = "#13283b"; ctx.lineWidth = 2; ctx.strokeRect(1, 1, W - 2, H - 2);
     // i mattoni
@@ -301,7 +305,7 @@ function avvia(campo, api){
     ctx.shadowBlur = 0;
     // scintille
     for (const p of particelle){ p.x += p.vx * dt; p.y += p.vy * dt; p.vita -= dt; ctx.globalAlpha = Math.max(0, p.vita / 0.5); ctx.fillStyle = p.colore; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
-    particelle = particelle.filter(p => p.vita > 0); ctx.globalAlpha = 1;
+    particelle = particelle.filter(p => p.vita > 0); ctx.globalAlpha = 1; }
     // i bonus attivi, col tempo che resta
     ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.font = `700 13px ${MONO}`;
     let riga = 0;
@@ -325,7 +329,7 @@ function avvia(campo, api){
     const dt = prima ? Math.min(0.05, (ora - prima) / 1000) : 0; prima = ora;
     if (fase === "gioco" && dt > 0){
       if (tasti.sx !== tasti.dx) s = muovi(s, s.racchetta.x + (tasti.dx ? 420 : -420) * dt);
-      s = avanza(s, dt); racconta(s.eventi); scriviBarra();
+      s = avanza(s, dt); racconta(s.eventi); accaduti.push(...s.eventi); scriviBarra();
       if (s.finito){ fase = "fine"; trascina = null; api.esito(`Pallina persa: partita finita al livello ${s.livello}.`);
         timerFine = setTimeout(() => { if (!fermo) api.fine(s.punti); }, 1000); }
     }
@@ -337,7 +341,7 @@ function avvia(campo, api){
 
   return {
     ferma(){
-      fermo = true; cancelAnimationFrame(raf); clearTimeout(timerFine);
+      fermo = true; if (tre) tre.ferma(); cancelAnimationFrame(raf); clearTimeout(timerFine);
       if (ro) ro.disconnect(); else window.removeEventListener("resize", misura);
       cv.removeEventListener("pointerdown", giu); cv.removeEventListener("pointermove", sposta);
       cv.removeEventListener("pointerup", su); cv.removeEventListener("pointercancel", su);

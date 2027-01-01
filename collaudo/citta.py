@@ -183,7 +183,10 @@ async def main():
         await p.wait_for_function("window.CITTA && window.CITTA.pronta && window.CITTA.fotogrammi()>5", timeout=30000)
         await p.wait_for_timeout(800)
         prova("la città si accende", True)
-        prova("il caricamento se ne va", await p.evaluate("document.getElementById('carica').classList.contains('via')"))
+        # 1/1/2027: la schermata resta finché tutto è pronto (niente scatti dopo), ma mai più di qualche secondo
+        try: await p.wait_for_function("document.getElementById('carica').classList.contains('via')", timeout=20000); via_ = True
+        except Exception: via_ = False
+        prova("il caricamento se ne va", via_)
         from PIL import Image; import io as _io
         im = Image.open(_io.BytesIO(await p.screenshot())).convert("RGB").resize((60, 120))
         px = len({(r >> 4, g >> 4, bl >> 4) for r, g, bl in im.getdata()})
@@ -723,7 +726,9 @@ async def main():
         await usa(p, "radio", "La radio")
         prova("entrando non parte niente da solo: nessuna ricerca prima di toccare una stazione", sum(1 for u in richieste if "radio-browser" in u) == prima)
         await p.click("#radio-stazioni .scelta:has-text('Radio Deejay')")
-        await p.wait_for_function("window.CITTA.radio().src!==''", timeout=15000); await p.wait_for_timeout(600)
+        await p.wait_for_function("window.CITTA.radio().src!==''", timeout=15000)
+        try: await p.wait_for_function("!window.CITTA.radio().stato.startsWith('Cerco')", timeout=15000)   # non 600 ms d'orologio: a 2 fotogrammi al secondo non bastavano
+        except Exception: pass
         rd = await p.evaluate("window.CITTA.radio()")
         prova("toccando Radio Deejay la cerca su Radio Browser e mette il suo flusso https", rd["src"] == "https://radio.finta/deejay.mp3" and rd["inOnda"] == "Radio Deejay"
               and ("In onda" in rd["stato"] or "non l'ha fatta partire" in rd["stato"]), rd)

@@ -190,6 +190,7 @@ body.con-insieme #joy,body.con-insieme #entra,body.con-insieme #vai{opacity:0;po
 #strato-gioco .fondo{display:flex;justify-content:center;gap:10px;margin-bottom:12px}
 #strato-gioco .fondo button{font:700 16px/1 var(--f-titoli);color:#07131f;background:#00B4D8;border:0;padding:12px 18px;cursor:pointer}
 #campo-gioco{position:relative;flex:1;overflow:hidden;touch-action:none}
+#campo-gioco.in-3d .pezzo-gioco{opacity:0}
 #campo-gioco img{position:absolute;width:64px;height:64px;border-radius:50%;cursor:pointer;filter:drop-shadow(0 0 10px #00B4D8)}
 /* la chat di Twitch: uno strato suo, a tutto schermo, niente sopra, niente trasformazioni né trasparenze (Twitch spegne lo scrivere se è coperta) */
 #strato-cinema{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#000;padding:calc(env(safe-area-inset-top,0px) + 8px) 0 env(safe-area-inset-bottom,0px)}
@@ -404,6 +405,8 @@ import * as THREE from "./lib/three.module.min.js";
 import { GLTFLoader } from "./lib/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "./lib/addons/utils/SkeletonUtils.js";
 import { accendi, LIVELLI as GRAFICHE } from "./lib/luce.js";   // il cielo, le ombre, i materiali, gli aloni (1/1/2027)
+import { vestiStanza } from "./lib/interni.js";   // ogni stanza coi suoi materiali e le sue luci (1/1/2027)
+import {dettagli,albero as quercia,pino,materiaFronde,VENTO} from "./lib/quartieri.js";
 import { tronco as troncoVivo } from "./lib/albero.js";
 import { inerzia, insegue, giroCorto, miscela, avanza, fase, versoPesi, PASSI as ANDATE } from "./lib/movimento.js";   // come si muovono le persone (1/1/2027, puro)
 import { nuovoPad, NEI_GIOCHI } from "./lib/pad.js";   // il pad (1/1/2027, puro)
@@ -1191,6 +1194,13 @@ function giocaAcchiappa(){
   document.body.appendChild(L); document.body.classList.add("con-twitch");
   const ora=()=>Date.now(), inizio=ora(), st={punti:0, fine:inizio+GIOCO.durata*1000, finito:false, turboFino:0, x2Fino:0, bombe:0}; scena._gioco=st;
   const campo=$("campo-gioco"), buff=()=>{ const b=[]; if(ora()<st.turboFino) b.push("⚡ turbo"); if(ora()<st.x2Fino) b.push("×2"); $("gioco-buff").textContent=b.length?" · "+b.join(" "):""; };
+  // il 3D (giochi/palco3d.js, scene3d.js): i pezzi da toccare restano questi, che diventano invisibili; se non parte, si vedono
+  let tre=null, presi=[], rafG=0; const icona=new Image(); icona.src=ICONA_URL; const velo=document.createElement("div"); velo.hidden=true; campo.append(velo);
+  import("./giochi/palco3d.js").then(m=>m.monta("acchiappa",campo,velo)).then(t=>{ if(st.finito){ t.ferma(); return; } tre=t; campo.classList.add("in-3d"); let L0=0, prima=0;
+    const gira=a=>{ if(!tre) return; const r=campo.clientWidth*1e4+campo.clientHeight; if(r!==L0){ L0=r; tre.misura(campo.clientWidth,campo.clientHeight); }
+      const dt=prima?Math.min(0.05,(a-prima)/1000):0; prima=a; const pezzi=[...campo.querySelectorAll(".pezzo-gioco")].map(e=>({tipo:e.dataset.tipo,x:e.offsetLeft+32,y:e.offsetTop+32,eta:(ora()-e._nato)/1000,resta:(e._nato+e._resta-ora())/1000}));
+      if(!tre.disegna({pezzi,icona,eventi:presi,turbo:st.turbo()},dt)){ spegni3D(); return; } presi=[]; rafG=requestAnimationFrame(gira); }; rafG=requestAnimationFrame(gira); }).catch(()=>{});
+  const spegni3D=()=>{ cancelAnimationFrame(rafG); if(tre){ tre.ferma(); tre=null; } campo.classList.remove("in-3d"); };
   const tipoACaso=()=>{ let r=Math.random(); for(const [t,p] of GIOCO.probabilita){ if(r<p) return t; r-=p; } return "gettone"; };
   st.prendi=tipo=>{ if(st.finito) return;
     if(tipo==="gettone"){ st.punti+=ora()<st.x2Fino?2:1; }
@@ -1202,10 +1212,10 @@ function giocaAcchiappa(){
     if(tipo==="gettone"){ e=new Image(); e.src=ICONA_URL; } else { e=document.createElement("div"); e.textContent=tipo==="bomba"?"💣":tipo==="turbo"?"⚡":"×2"; e.style.cssText="width:64px;height:64px;font:800 40px/64px system-ui;text-align:center;color:#FFD60A"; }
     e.className="pezzo-gioco"; e.dataset.tipo=tipo; e.style.position="absolute";
     e.style.left=Math.random()*Math.max(1,r.width-64)+"px"; e.style.top=Math.random()*Math.max(1,r.height-64)+"px";
-    const resta=Math.max(750,1200-(ora()-inizio)/GIOCO.durata/1000*450), via=setTimeout(()=>e.remove(),resta);
-    e.addEventListener("pointerdown",()=>{ clearTimeout(via); e.remove(); st.prendi(tipo); }); campo.appendChild(e); };
+    const resta=Math.max(750,1200-(ora()-inizio)/GIOCO.durata/1000*450), via=setTimeout(()=>e.remove(),resta); e._nato=ora(); e._resta=resta;
+    e.addEventListener("pointerdown",()=>{ clearTimeout(via); presi.push({tipo,x:e.offsetLeft+32,y:e.offsetTop+32}); e.remove(); st.prendi(tipo); }); campo.appendChild(e); };
   const giro=()=>{ if(st.finito) return; metti(); st.t1=setTimeout(giro, ora()<st.turboFino?350:700); };
-  const fine=()=>{ if(st.finito) return; st.finito=true; clearTimeout(st.t1); clearInterval(st.t2); const vinti=Math.min(st.punti,GIOCO.massimo); guadagna(vinti);
+  const fine=()=>{ if(st.finito) return; st.finito=true; clearTimeout(st.t1); clearInterval(st.t2); spegni3D(); const vinti=Math.min(st.punti,GIOCO.massimo); guadagna(vinti);
     $("gioco-esito").textContent=`Fine! Hai preso ${st.punti} gettoni: ne vinci ${vinti}. Ora ne hai ${citta.gettoni}.`; campo.textContent="";
     mostraClassifica(campo, st.punti, "acchiappa", st, tastiFinePartita(giocaAcchiappa,esci)); };
   const esci=()=>{ fine(); L.remove(); document.body.classList.remove("con-twitch"); ridisegnaCarta(); };
@@ -1883,6 +1893,8 @@ if(!Array.isArray(citta.skinMie)) citta.skinMie=["base","classica"];
 // le skin gratis sono di tutti, anche di chi aveva già un elenco salvato prima che arrivassero (il Corriere, 9/10)
 SKIN.filter(k=>!k.prezzo).forEach(k=>{ if(!citta.skinMie.includes(k.id)) citta.skinMie.push(k.id); });
 const MODELLI={}, caricatore=new GLTFLoader();
+const inArrivo={n:0};   // i modelli e le immagini ancora per strada
+THREE.DefaultLoadingManager.onStart=THREE.DefaultLoadingManager.onProgress=(_,fatti,tutti)=>{ inArrivo.n=tutti-fatti; }; THREE.DefaultLoadingManager.onLoad=()=>{ inArrivo.n=0; };
 // Le animazioni delle persone (JJ, 9/10: camminare, correre, accovacciarsi, sedersi, saltare): la Universal Animation Library
 // di Quaternius (CC0) passata sullo scheletro delle nostre persone da modelli/prepara_animazioni.py. Un file per corpo.
 const ANIM={};
@@ -2440,13 +2452,19 @@ async function costruisci(){
       for(let i=0;i<nx;i++) for(let j=0;j<nz;j++){ const x=x0+i*10, z=z0+j*10; if(!libero(x,z)) continue;
         const k=Math.floor(rnd()*ALTEZZE.length); pezzi[k].push([x,z,TINTE_MURO[Math.floor(rnd()*TINTE_MURO.length)]]); } }
     const m4=new THREE.Matrix4(), col=new THREE.Color(); let n=0;
-    ALTEZZE.forEach((alto,k)=>{ if(!pezzi[k].length) return;
-      const t=facciata(8,alto,{muro:"#e9e4dc",luce:0.55,seme:40+k});
-      const M=new THREE.MeshLambertMaterial({map:t.map,emissiveMap:t.emi,emissive:0xffffff,emissiveIntensity:0.9}), T=mat(0x2b2f36);
-      const im=new THREE.InstancedMesh(new THREE.BoxGeometry(8,alto,8),[M,M,T,T,M,M],pezzi[k].length);
-      pezzi[k].forEach(([x,z,c],i)=>{ m4.makeTranslation(x,alto/2,z); im.setMatrixAt(i,m4); col.setHex(c); im.setColorAt(i,col);
+    // 1/1/2027: due facciate per altezza (intonaco e mattoni, con le finestre vere) e sopra quello che sporge (lib/quartieri.js)
+    const MATTONI=[0xffffff,0xe6d2c6,0xffe2cc,0xd9c0b8], PERSIANE=["#3f5d4a","#5a3a2a","#34506b","#6b2f2f"], TENDE=["#b8322a","#1f6f8b",null,"#2f7d4f"];
+    // ogni gruppo è diviso in quattro zone della città: three salta quelle alle spalle, e quelle lontane dalle ombre
+    const ZONE=[[1,1],[1,-1],[-1,1],[-1,-1]], inZona=(x,z,q)=>(x>=0?1:-1)===q[0]&&(z>=0?1:-1)===q[1];
+    ALTEZZE.forEach((alto,k)=>{ for(const coi of [false,true]){ const tutti=pezzi[k].filter((_,i)=>(i%2===1)===coi); if(!tutti.length) continue;
+      const t=facciata(8,alto,{muro:coi?"#a4684e":"#e9e0d0",luce:0.55,seme:40+k+(coi?9:0),fine:true,mattoni:coi});
+      const M=new THREE.MeshLambertMaterial({map:t.map,emissiveMap:t.emi,emissive:0xffffff,emissiveIntensity:0.9}), T=mat(0x4a4642);
+      const scatolone=new THREE.BoxGeometry(8,alto,8), MP=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true}), DP=dettagli(alto,{tetto:coi===(k%2===0)?"falde":"piano",persiana:PERSIANE[(k+(coi?2:0))%4],bottega:TENDE[(k*2+(coi?1:0))%4]});
+      for(const q of ZONE){ const miei=tutti.filter(([x,z])=>inZona(x,z,q)); if(!miei.length) continue;
+      const im=new THREE.InstancedMesh(scatolone,[M,M,T,T,M,M],miei.length), pezzo=new THREE.InstancedMesh(DP,MP,miei.length); pezzo.userData.piatto=true;   // cornici e balconi non fanno ombra: la fa il palazzo
+      miei.forEach(([x,z,c],i)=>{ m4.makeTranslation(x,alto/2,z); im.setMatrixAt(i,m4); col.setHex(coi?MATTONI[i%4]:c); im.setColorAt(i,col); m4.makeTranslation(x,0,z); pezzo.setMatrixAt(i,m4);
         solidi.push({x,z,rot:0,w:8,d:8}); occupa(x,z,0,8,8,"isolato"); n++; });
-      im.instanceMatrix.needsUpdate=true; im.instanceColor.needsUpdate=true; S.add(im); muri.push(im); });
+      im.instanceMatrix.needsUpdate=true; im.instanceColor.needsUpdate=true; S.add(im,pezzo); muri.push(im); } } });
     scena._isolati=n; }
 
   // i manichini della Sartoria: tre vestiti in vetrina, fuori
@@ -2567,29 +2585,20 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
     for(let x=-58.5;x<=58.5;x+=4.5) for(let z=-58.5;z<=58.5;z+=4.5){ const r=Math.hypot(x,z); if(r<57.5) continue;
       if(vicinoVia(x,z,2)) continue; if(STATUE.some(T=>Math.hypot(x-T.x,z-T.z)<7.5)) continue; alberi.push([x,z,1]); }   // 7,5 m: le chiome delle querce (11/10) coprivano le statue
     for(let i=0;i<90;i++){ const a=i/90*Math.PI*2+0.05, r=104+(i*13%14); const m=Math.max(Math.abs(Math.sin(a)),Math.abs(Math.cos(a))); alberi.push([Math.sin(a)*r/m*0.92,Math.cos(a)*r/m*0.92,0]); }
-    const tronchi=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2,0.3,1.6,6), mat(0x3b2a1e), alberi.length);
-    const chiome=new THREE.InstancedMesh(new THREE.ConeGeometry(1.8,4.6,7), new THREE.MeshLambertMaterial({color:0xffffff}), alberi.length);
-    const col=new THREE.Color();
-    alberi.forEach(([x,z,giardino],i)=>{ const s=0.8+((i*7)%5)/10; m4.makeTranslation(x,0.8,z); tronchi.setMatrixAt(i,m4);
-      m4.makeScale(s,s,s).setPosition(x,1.6+2.3*s,z); chiome.setMatrixAt(i,m4); col.setHex([0x1f4a33,0x245a3a,0x1a3d2b][i%3]); chiome.setColorAt(i,col);
-      if(giardino){ solidi.push({cerchio:true,x,z,r:0.5}); occupa(x,z,0,0.6,0.6,"albero del giardino"); } });
-    chiome.instanceColor.needsUpdate=true; S.add(tronchi,chiome);
-    // le querce (JJ, 11/10: «usa anche le altre librerie per fare gli alberi»): dal demo CC0 di Blender con le foglie e il muschio,
-    // ridotte da modelli/prepara_natura.py. Nei parchi la quercia, nel bosco fuori la sua versione leggera. Finché non arrivano,
-    // restano i coni; quando arrivano, i coni di quegli alberi spariscono
-    const vuota=new THREE.Matrix4().makeScale(0,0,0), m5=new THREE.Matrix4(), qq=new THREE.Quaternion(), su=new THREE.Vector3(0,1,0);
-    let querce=0;
-    for(const [url,giardino,k] of [["modelli/natura/quercia.glb",1,0.62]])   // il bosco lontano resta di coni: sotto la nebbia non si vede, e le querce costavano (fotogrammi da 1,4 a 0,75 in sandbox)
-      caricatore.load(url,g=>{ const scelti=alberi.map((a,i)=>[a,i]).filter(([a])=>a[2]===giardino), pezzi=[]; g.scene.updateMatrixWorld(true);
-        g.scene.traverse(o=>{ if(o.isMesh) pezzi.push(o); });
-        for(const o of pezzi){ const geo=o.geometry.clone().applyMatrix4(o.matrixWorld);
-          // Lambert come il resto della città: il materiale PBR del glTF costa molto di più a ogni punto dello schermo
-          const mt=o.material.map? new THREE.MeshLambertMaterial({map:o.material.map,alphaTest:0.45,side:THREE.DoubleSide}) : new THREE.MeshLambertMaterial({color:0x4a3626});
-          const im=new THREE.InstancedMesh(geo,mt,scelti.length); im.frustumCulled=false; im.renderOrder=2;   // dopo i palazzi: quello che sta dietro un muro non si disegna
-          scelti.forEach(([[x,z],i],j)=>{ const s=(0.8+((i*7)%5)/10)*k; qq.setFromAxisAngle(su,i*2.39996); m5.compose(new THREE.Vector3(x,0,z),qq,new THREE.Vector3(s,s,s)); im.setMatrixAt(j,m5); });
-          S.add(im); }
-        scelti.forEach(([,i])=>{ tronchi.setMatrixAt(i,vuota); chiome.setMatrixAt(i,vuota); }); tronchi.instanceMatrix.needsUpdate=chiome.instanceMatrix.needsUpdate=true;
-        querce+=scelti.length; scena._querce=querce; }); }
+    const col=new THREE.Color(), qq=new THREE.Quaternion(), su=new THREE.Vector3(0,1,0), posto=(x,z,s,i)=>m4.compose(new THREE.Vector3(x,0,z),qq.setFromAxisAngle(su,i*2.39996),new THREE.Vector3(s,s*(0.94+(i*5%7)/50),s));
+    const misuraDi=i=>0.8+((i*7)%5)/10, foglia=materiaFronde(), legno=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true});
+    // nei parchi le querce (tre forme, ognuna col suo verde e ogni tanto una d'autunno), nel bosco fuori i pini: un disegno per forma
+    const parco=alberi.map((a,i)=>[a[0],a[1],i,a[2]]).filter(a=>a[3]), VERDI=[0x6f9a3a,0x5d8a38,0x86a23c,0x4f7d3a,0x7c9440,0xc98a2e];
+    const lati=[[1,1],[1,-1],[-1,1],[-1,-1]];
+    const sagoma=new THREE.IcosahedronGeometry(1,1).scale(1.75,1.65,1.75).translate(0,3.4,0), invisibile=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
+    for(let v=0;v<3;v++){ const A=quercia({seme:11+v*17,alto:[5.4,6.0,4.9][v],largo:[2.0,1.85,2.15][v]}); for(const q of lati){ const miei=parco.filter(([x,z],i)=>i%3===v&&(x>=0?1:-1)===q[0]&&(z>=0?1:-1)===q[1]); if(!miei.length) continue; const L=new THREE.InstancedMesh(A.legno,legno,miei.length), F=new THREE.InstancedMesh(A.fronde,foglia,miei.length);
+      miei.forEach(([x,z,i],j)=>{ posto(x,z,misuraDi(i),i); L.setMatrixAt(j,m4); F.setMatrixAt(j,m4); F.setColorAt(j,col.setHex(VERDI[(i*5)%11===0?5:(i*7)%5]).offsetHSL(0,0,((i*13)%7-3)/120)); });
+      F.renderOrder=2; F.userData.inLuce=true; F.receiveShadow=true;
+      // l'ombra della chioma la fa una sagoma semplice che non si vede: con le fronde vere costava un quarto della fluidità in piazza
+      const O=new THREE.InstancedMesh(sagoma,invisibile,miei.length); miei.forEach(([x,z,i],j)=>{ posto(x,z,misuraDi(i),i); O.setMatrixAt(j,m4); }); O.userData.inLuce=true; O.castShadow=true; S.add(L,F,O); } }   // dopo i palazzi: quello che sta dietro un muro non si disegna
+    parco.forEach(([x,z])=>{ solidi.push({cerchio:true,x,z,r:0.5}); occupa(x,z,0,0.6,0.6,"albero del giardino"); }); scena._querce=parco.length;
+    { const fuori=alberi.map((a,i)=>[a[0],a[1],i,a[2]]).filter(a=>!a[3]), B=new THREE.InstancedMesh(pino(),new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide}),fuori.length);
+      fuori.forEach(([x,z,i],j)=>{ posto(x,z,misuraDi(i)*1.25,i); B.setMatrixAt(j,m4); B.setColorAt(j,col.setHex([0x2f6b45,0x3a7a4c,0x285c3e][i%3])); }); B.frustumCulled=false; S.add(B); } }
 
   // ── tu, e chi passeggia ──
   // si entra in piazza, a sud dell'albero, guardando la Torre: dove l'ha voluto JJ (foto del 3/10)
@@ -2888,6 +2897,7 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
         mesh.forEach(m=>R.toccabili.push([m,k])); R.toccabili.push([segno,k],[et,k]); return R.cose[k]; },
     };
     (ARREDI[id]||(()=>{}))(S2,h);
+    vestiStanza({renderer,luce,S:S2,id,L:LARGO,P:PROFONDO,H:ALTO}).forEach(([x,z,r])=>h.tondo(x,z,r));
     return R;
   }
   const ESTERNI={albero:{x:0,z:0,r:12,h:6,y:5}};
@@ -3127,7 +3137,7 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
   // per il collaudo (19/10): le cose finite sotto il pavimento (la lavagna del Café lo era), e i cartelli che girano con la visuale
   // «sotto»: la cima sotto il pavimento di 5 cm almeno — i tappetini della Palestra stanno a terra, sottili (Hera, 19/10)
   scena.sottoTerra=()=>attiva&&attiva.toccabili?attiva.toccabili.filter(([m])=>!(m.userData&&m.userData.cartello)&&!m.isSprite&&new THREE.Box3().setFromObject(m).max.y<-0.05).map(([,k])=>k):[];
-  scena.cartelliGirevoli=()=>attiva&&attiva.S?attiva.S.children.filter(o=>o.isSprite).length:0;
+  scena.cartelliGirevoli=()=>attiva&&attiva.S?attiva.S.children.filter(o=>o.isSprite&&!o.userData.alone).length:0;   // gli aloni delle lampade non sono cartelli
   scena.dialogo=k=>apriDialogo(k);
   scena.piano=n=>vaiAlPiano(n);
   scena.parti=()=>stanzaAperta&&!LUOGHI[stanzaAperta].esterno?LUOGHI[stanzaAperta].parti().map(p=>[p.id,p.nome]):[];
@@ -3258,7 +3268,7 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
       camStanza.lookAt(p.x-Math.sin(stato.yaw)*2.6,1.2,p.z-Math.cos(stato.yaw)*2.6); }
     R.S.traverse(o=>{ if(o.userData.gira) o.rotation.y+=dt*0.4; });
     R.segni.forEach((s,i)=>{ s.rotation.y+=dt*1.5; s.position.y=Object.values(R.cose)[i].y+Math.sin(tStanza*2+i)*0.08; });
-    renderer.render(R.S,camStanza);
+    luce.stanza(R.S,camStanza,tStanza);
   }
 
   let seduto=null;
@@ -3319,7 +3329,7 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
   let sulTetto=false; const TETTO=(PALAZZI.find(P=>P.id==="torre").h)+0.4;
   function passo(){
     const dt=Math.min(orologio.getDelta(),0.2), t=orologio.elapsedTime; // anche a pochi fotogrammi si cammina alla velocità giusta
-    nuotano(t,dt); if(!attiva||attiva.esterno) luce.prima(tu.position.x,tu.position.z,t,dt,l=>{ citta.grafica=l; salva(); });
+    nuotano(t,dt); VENTO.value=t; if(!attiva||attiva.esterno) luce.prima(tu.position.x,tu.position.z,t,dt,l=>{ citta.grafica=l; salva(); });
     if(attiva && !attiva.esterno){ passoDentro(dt); return; }
     if(attiva){ tStanza+=dt; const H=innerHeight, W=innerWidth;
       camStanza.fov=70; camStanza.aspect=W/H; camStanza.setViewOffset(W,H,0,0.34*H,W,H); camStanza.updateProjectionMatrix();
@@ -3661,7 +3671,12 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
     if(g.x) salta(); if(g.l3||g.r3) giu(); if(g.quadrato&&!$("entra").hidden) $("entra").click(); if(g.triangolo&&!stanzaAperta) $("vai").click();
     if(g.cerchio){ if(stanzaAperta&&scena.sedutoAlBar&&scena.sedutoAlBar()) scena.alzatiDalBar(); else if(stanzaAperta) esciStanza(); else if(seduto){ seduto=null; tu.position.y=0; vicinoPrima=null; } else if(GESTO.giu) giu(); } }
   let fotogrammi=0;
-  renderer.setAnimationLoop(()=>{ if(document.hidden) return; const ora=performance.now(); scena._luci.forEach(l=>{ l.visible=(ora%1400)<700; }); usaPad(ora); passo(); passoAltri(); fotogrammi++; if(fotogrammi===2) $("carica").classList.add("via"); });
+  renderer.setAnimationLoop(()=>{ if(document.hidden) return; const ora=performance.now(); scena._luci.forEach(l=>{ l.visible=(ora%1400)<700; }); usaPad(ora); passo(); passoAltri(); fotogrammi++; if(fotogrammi===2) apri(); });
+  // gli scatti dei primi secondi (JJ, 1/1/2027): la schermata spariva e i materiali si compilavano mentre si camminava. Ora si aspetta
+  // che i modelli siano arrivati (al massimo 5 secondi), si prepara tutto e poi si apre. Se qualcosa va storto si apre lo stesso
+  async function apri(){ const limite=performance.now()+5000, via=()=>{ $("carica").classList.add("via"); luce.parte(orologio.elapsedTime); scena.aperta=true; };
+    try{ while(inArrivo.n>0&&performance.now()<limite) await new Promise(r=>setTimeout(r,120));
+      await Promise.race([luce.prepara(cam),new Promise(r=>setTimeout(r,Math.max(1500,limite-performance.now())))]); }catch(e){ console.warn("la preparazione della città",e); } via(); }
   scena.pronta=true; scena.fotogrammi=()=>fotogrammi;
 }
 let rivesti=()=>{};

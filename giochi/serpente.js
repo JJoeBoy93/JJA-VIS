@@ -82,7 +82,7 @@ function avvia(campo, api){
   const pad = document.createElement("div"); pad.className = "serpente-frecce"; box.appendChild(pad);
   const ctx = tela.getContext("2d");
 
-  const st = {s:inizio(), coda:[], partito:false, pausa:false, fermo:false, acc:0, ultimo:null, raf:0, timer:null, w:0, h:0, dpr:1, morto:0};
+  const st = {s:inizio(), coda:[], partito:false, pausa:false, fermo:false, acc:0, ultimo:null, raf:0, timer:null, w:0, h:0, dpr:1, morto:0, tre:null, misTre:""};
   const via = [];   // gli ascoltatori da togliere in ferma()
   const ascolta = (bersaglio, tipo, fa, opz) => { bersaglio.addEventListener(tipo, fa, opz); via.push(() => bersaglio.removeEventListener(tipo, fa, opz)); };
 
@@ -147,16 +147,22 @@ function avvia(campo, api){
     }
   }
 
+  // il 3D (palco3d.js, scene3d.js): finché non è pronto, o se il telefono non ce la fa, resta il disegno piatto qui sotto
+  import("./palco3d.js").then(m => m.monta("serpente", campo, tela)).then(t => { if (st.fermo) t.ferma(); else { st.tre = t; } }).catch(() => {});
   // ── il disegno: tutto in codice, forme e testo
   function disegna(ora){
     misura();
     const {w, h, dpr} = st, s = st.s; if (!w || !h) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#07131f"; ctx.fillRect(0, 0, w, h);
+    const dt = st.oraPrima ? Math.min(0.1, (ora - st.oraPrima) / 1000) : 0; st.oraPrima = ora;
+    if (st.tre) ctx.clearRect(0, 0, w, h); else { ctx.fillStyle = "#07131f"; ctx.fillRect(0, 0, w, h); }
     const sotto = pad.offsetHeight + 20, area = Math.max(60, h - sotto);
     const cella = Math.max(4, Math.floor(Math.min((w - 16) / s.larghezza, (area - 12) / s.altezza)));
     const W = cella * s.larghezza, H = cella * s.altezza, ox = Math.round((w - W) / 2), oy = Math.max(6, Math.round((area - H) / 2));
     const X = x => ox + x * cella, Y = y => oy + y * cella;
+    if (st.tre){ const k = [w, h, ox, oy, cella].join(); if (k !== st.misTre){ st.misTre = k; st.tre.misura(w, h, ox, oy, cella / 20); }
+      if (!st.tre.disegna({s, f:st.acc * velocita(s.punti) / 1000}, dt)){ st.tre.ferma(); st.tre = null; } }
+    if (!st.tre){
     // la scacchiera
     ctx.fillStyle = "#0b1a2a"; ctx.fillRect(ox, oy, W, H);
     ctx.fillStyle = "rgba(255,255,255,0.025)";
@@ -185,6 +191,7 @@ function avvia(campo, api){
     const [dx, dy] = DIREZIONI[s.direzione], cx = X(t.x) + cella / 2 + dx * cella * 0.14, cy = Y(t.y) + cella / 2 + dy * cella * 0.14;
     ctx.fillStyle = "#07131f";
     for (const k of [-1, 1]){ ctx.beginPath(); ctx.arc(cx + dy * k * cella * 0.2, cy + dx * k * cella * 0.2, Math.max(1.5, cella * 0.1), 0, Math.PI * 2); ctx.fill(); }
+    }
     // i cartelli: prima della partenza, in pausa
     if (!st.partito || st.pausa) cartello(ox + W / 2, oy + H * 0.3, st.pausa ? "⏸ In pausa" : "🐍 Serpentone", st.pausa ? "Tocca o scorri per riprendere" : "Scorri col dito o usa le frecce", Math.min(W - 20, 320));
   }
@@ -204,7 +211,7 @@ function avvia(campo, api){
 
   api.punti(0); scriviTempo(); api.esito("Scorri col dito o usa le frecce per partire.");
   misura(); st.raf = requestAnimationFrame(giro);
-  return { ferma(){ st.fermo = true; cancelAnimationFrame(st.raf); clearTimeout(st.timer); via.forEach(f => f()); via.length = 0; if (ro) ro.disconnect(); },
+  return { ferma(){ st.fermo = true; if (st.tre) st.tre.ferma(); cancelAnimationFrame(st.raf); clearTimeout(st.timer); via.forEach(f => f()); via.length = 0; if (ro) ro.disconnect(); },
     get punti(){ return st.s.punti; } };
 }
 

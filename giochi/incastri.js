@@ -132,7 +132,7 @@ function avvia(campo, api){
   campo.textContent = ""; campo.appendChild(cv);
   const ctx = cv.getContext("2d");
   let s = nuovaPartita(), fase = "pronto", raf = 0, prima = 0, timerFine = 0, fermo = false, dpr = 1, G = null;
-  let gesto = null, tenuto = null, premuto = null, particelle = [], lampi = [], scritte = {punti:-1, tempo:""};
+  let tre = null, accaduti = [], gesto = null, tenuto = null, premuto = null, particelle = [], lampi = [], scritte = {punti:-1, tempo:""};
 
   // i blocchi al neon si disegnano una volta con il loro bagliore, poi si copiano
   const sprite = new Map();
@@ -156,6 +156,7 @@ function avvia(campo, api){
     const bx = Math.round((l - (cs * COLONNE + m + pw)) / 2), by = m + Math.floor((alto - cs * RIGHE) / 2), px = bx + cs * COLONNE + m, bw = (l - 5 * m) / 4;
     G = {l, a, m, cs, bx, by, px, pw, pausa:{x:px + pw - 44, y:by, w:44, h:44},
       tasti:["sx", "ruota", "dx", "giu"].map((k, i) => ({k, x:m + i * (bw + m), y:yTasti, w:bw, h:bh}))};
+    if (tre) tre.misura(l, a, bx, by, cs / 20);
   }
   misura();
 
@@ -164,7 +165,7 @@ function avvia(campo, api){
   function riprendi(){ if (fase !== "pausa" && fase !== "pronto") return; fase = "gioco"; ripresa(); api.esito("Sposta, ruota, fai cadere: componi file piene."); }
 
   const dentro = (x, y, b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
-  function applica(nuovo){ s = nuovo; racconta(s.eventi); s.eventi = []; if (s.finito && fase === "gioco") finisci(); }
+  function applica(nuovo){ s = nuovo; racconta(s.eventi); accaduti.push(...s.eventi); s.eventi = []; if (s.finito && fase === "gioco") finisci(); }
   function azione(k){
     if (fase !== "gioco") return;
     if (k === "sx") applica(sposta(s, -1)); else if (k === "dx") applica(sposta(s, 1));
@@ -261,8 +262,12 @@ function avvia(campo, api){
     ctx.lineCap = "butt";
   }
 
+  // il 3D (palco3d.js, scene3d.js): finché non è pronto, o se il telefono non ce la fa, resta il disegno piatto qui sotto
+  import("./palco3d.js").then(m => m.monta("incastri", campo, cv)).then(t => { if (fermo) t.ferma(); else { tre = t; misura(); } }).catch(() => {});
   function disegna(dt){
     const {l, a, cs, bx, by, px, pw} = G;
+    if (tre && !tre.disegna({s, celle, ombra:s.pezzo && ombra(s), eventi:accaduti, G}, dt)){ tre.ferma(); tre = null; } accaduti = [];
+    if (tre) ctx.clearRect(0, 0, l, a); else {
     ctx.fillStyle = C.fondo; ctx.fillRect(0, 0, l, a);
     // il quadro: fondo, griglia leggera, bordo
     ctx.fillStyle = C.quadro; ctx.fillRect(bx, by, cs * COLONNE, cs * RIGHE);
@@ -285,7 +290,7 @@ function avvia(campo, api){
     for (const f of lampi){ f.vita -= dt; ctx.globalAlpha = Math.max(0, f.vita / 0.3) * 0.85; ctx.fillStyle = "#ffffff"; ctx.fillRect(bx, by + f.r * cs, cs * COLONNE, cs); }
     lampi = lampi.filter(f => f.vita > 0); ctx.globalAlpha = 1;
     for (const p of particelle){ p.vy += 260 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vita -= dt; ctx.globalAlpha = Math.max(0, Math.min(1, p.vita / 0.5)); ctx.fillStyle = p.colore; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
-    particelle = particelle.filter(p => p.vita > 0); ctx.globalAlpha = 1;
+    particelle = particelle.filter(p => p.vita > 0); ctx.globalAlpha = 1; }
     // il fianco: pausa, il pezzo che arriva, livello e file
     if (fase === "gioco"){ const b = G.pausa; ctx.fillStyle = "rgba(19,40,59,.85)"; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.fillStyle = C.tenue; ctx.fillRect(b.x + 14, b.y + 12, 6, 20); ctx.fillRect(b.x + 24, b.y + 12, 6, 20); }
     ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillStyle = C.tenue; ctx.font = `500 12px ${MONO}`;
@@ -326,7 +331,7 @@ function avvia(campo, api){
 
   return {
     ferma(){
-      fermo = true; cancelAnimationFrame(raf); clearTimeout(timerFine);
+      fermo = true; if (tre) tre.ferma(); cancelAnimationFrame(raf); clearTimeout(timerFine);
       if (ro) ro.disconnect(); else window.removeEventListener("resize", misura);
       cv.removeEventListener("pointerdown", giu); cv.removeEventListener("pointermove", sposta_);
       cv.removeEventListener("pointerup", su); cv.removeEventListener("pointercancel", su);

@@ -234,7 +234,7 @@ function avvia(campo, api){
   campo.textContent = ""; campo.appendChild(cv);
   const ctx = cv.getContext("2d");
   let s = null, fase = "pronto", raf = 0, prima = 0, timerFine = 0, fermo = false, dpr = 1;
-  let trascina = null, tasti = {sx:false, dx:false}, particelle = [], scritte = {punti:-1, tempo:""};
+  let tre = null, accaduti = [], trascina = null, tasti = {sx:false, dx:false}, particelle = [], scritte = {punti:-1, tempo:""};
   const stelle = Array.from({length:80}, () => ({x:Math.random(), y:Math.random(), v:0.2 + Math.random() * 0.8}));
 
   // le emoji si disegnano una volta in un canvas piccolo, poi si copiano
@@ -251,7 +251,7 @@ function avvia(campo, api){
     const r = campo.getBoundingClientRect(), l = Math.max(240, r.width || 390), a = Math.max(360, r.height || 700);
     dpr = Math.min(3, window.devicePixelRatio || 1);
     cv.width = Math.round(l * dpr); cv.height = Math.round(a * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    s = s ? ridimensiona(s, l, a) : nuovaPartita(l, a);
+    s = s ? ridimensiona(s, l, a) : nuovaPartita(l, a); if (tre) tre.misura(l, a);
   }
   misura();
 
@@ -309,8 +309,12 @@ function avvia(campo, api){
     if (t !== scritte.tempo){ scritte.tempo = t; api.tempo(t); }
   }
 
+  // il 3D (palco3d.js, scene3d.js): finché non è pronto, o se il telefono non ce la fa, resta il disegno piatto qui sotto
+  import("./palco3d.js").then(m => m.monta("spazio", campo, cv)).then(t => { if (fermo) t.ferma(); else { tre = t; misura(); } }).catch(() => {});
   function disegna(dt){
     const {l, a} = s;
+    if (tre && !tre.disegna({s, scudo:scudo(s), COL:BONUS, eventi:accaduti, gioca:fase === "gioco"}, dt)){ tre.ferma(); tre = null; } accaduti = [];
+    if (tre){ ctx.clearRect(0, 0, l, a); for (const b of s.bonus) metti(BONUS[b.tipo || "scudo"].e, R.bonus * 1.7, b.x, b.y); } else {
     ctx.fillStyle = C.fondo; ctx.fillRect(0, 0, l, a);
     ctx.fillStyle = C.tenue;
     for (const st of stelle){ st.y += st.v * dt * (fase === "gioco" ? 0.12 : 0.02); if (st.y > 1) { st.y -= 1; st.x = Math.random(); }
@@ -352,6 +356,7 @@ function avvia(campo, api){
     if (scudo(s)){ const resto = s.scudoFino - s.t; ctx.strokeStyle = C.oro; ctx.lineWidth = 3;
       ctx.globalAlpha = resto < 1.2 ? 0.3 + 0.7 * (Math.floor(s.t * 10) % 2) : 0.8; ctx.beginPath(); ctx.arc(nv.x, nv.y, R.nave + 14, 0, 6.29); ctx.stroke();
       ctx.globalAlpha = 1; }
+    }
     // la riga in alto di cosa hai addosso: icona, livello, secondi, e una barretta che si svuota
     { const voci = [], pt = potenziamenti(s);
       if (scudo(s)) voci.push({e:BONUS.scudo.e, c:BONUS.scudo.c, liv:0, resto:s.scudoFino - s.t, durata:SCUDO});
@@ -364,8 +369,8 @@ function avvia(campo, api){
         ctx.fillText(`${v.liv ? "L" + v.liv + " " : ""}${Math.ceil(v.resto)}s`, x + 21, y + 10);
         ctx.fillRect(x, y + 21, 52 * limita(v.resto / v.durata, 0, 1), 3); }); }
     // scintille
-    for (const p of particelle){ p.x += p.vx * dt; p.y += p.vy * dt; p.vita -= dt; ctx.globalAlpha = Math.max(0, p.vita / 0.6); ctx.fillStyle = p.colore; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
-    particelle = particelle.filter(p => p.vita > 0); ctx.globalAlpha = 1;
+    if (!tre) for (const p of particelle){ p.x += p.vx * dt; p.y += p.vy * dt; p.vita -= dt; ctx.globalAlpha = Math.max(0, p.vita / 0.6); ctx.fillStyle = p.colore; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
+    particelle = tre ? [] : particelle.filter(p => p.vita > 0); ctx.globalAlpha = 1;
     // la vita del capo
     if (s.capo){ const w = l - 96, x = 16, y = 44; ctx.fillStyle = "#13283b"; ctx.fillRect(x, y, w, 12);
       ctx.fillStyle = C.oro; ctx.fillRect(x, y, w * s.capo.vita / s.capo.max, 12); ctx.strokeStyle = C.tenue; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, 11);
@@ -388,7 +393,7 @@ function avvia(campo, api){
     const dt = prima ? Math.min(0.05, (ora - prima) / 1000) : 0; prima = ora;
     if (fase === "gioco" && dt > 0){
       if (tasti.sx !== tasti.dx) s = muovi(s, s.nave.x + (tasti.dx ? 360 : -360) * dt);
-      s = avanza(s, dt); racconta(s.eventi); scriviBarra();
+      s = avanza(s, dt); racconta(s.eventi); accaduti.push(...s.eventi); scriviBarra();
       if (s.finito){ fase = "fine"; trascina = null; api.esito(`Navicella distrutta all'ondata ${s.ondata}.`);
         timerFine = setTimeout(() => { if (!fermo) api.fine(s.punti); }, 1600); }
     }
@@ -400,7 +405,7 @@ function avvia(campo, api){
 
   return {
     ferma(){
-      fermo = true; cancelAnimationFrame(raf); clearTimeout(timerFine);
+      fermo = true; if (tre) tre.ferma(); cancelAnimationFrame(raf); clearTimeout(timerFine);
       if (ro) ro.disconnect(); else window.removeEventListener("resize", misura);
       cv.removeEventListener("pointerdown", giu); cv.removeEventListener("pointermove", sposta);
       cv.removeEventListener("pointerup", su); cv.removeEventListener("pointercancel", su);

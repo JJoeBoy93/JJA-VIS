@@ -48,6 +48,15 @@ jobs:
             echo "::error::Hera: il pad è ROSSO — $(grep -E '^  NO' pad.log | head -3 | tr '\n' '|') Ultime righe: $(tail -3 pad.log | tr '\n' '|' | cut -c1-600)"; exit 1; fi
           echo "::notice::Hera: movimenti e pad VERDE"
 
+      - name: i giochi in 3D (collaudo/palco.py)
+        run: |
+          # 1/1/2027: la scena si monta, se la scheda cede si torna al disegno piatto, uscendo non resta niente
+          python -u collaudo/palco.py > palco.log 2>&1 || true
+          cat palco.log
+          if ! tail -1 palco.log | grep -qx VERDE; then
+            echo "::error::Hera: i giochi in 3D sono ROSSI — $(grep -E '^  NO' palco.log | head -3 | tr '\n' '|') Ultime righe: $(tail -3 palco.log | tr '\n' '|' | cut -c1-600)"; exit 1; fi
+          echo "::notice::Hera: giochi in 3D VERDE"
+
       - name: la città insieme (collaudo/insieme.py)
         run: |
           # niente pipefail: se il collaudo cade, Hera deve arrivare a dire PERCHÉ (i registri da fuori non si leggono)

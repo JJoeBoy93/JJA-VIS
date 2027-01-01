@@ -5,7 +5,7 @@ del laghetto fallo con i ciottoli e il pavimento della piazza con i sanpietrini 
 
 I demo stanno nella bozza «Modelli-1» di JJA-VIS-Voci (caricati da JJ il 9/10 dalla pagina «demo files» di blender.org, solo
 quelli CC0): tree_leaves_moss_geo-nodes-demo.blend (la quercia) e pebble_scattering.blend (i sassi). Escono:
-  modelli/natura/quercia.glb       la quercia dei parchi: legno ridotto + ciuffi di foglie su carte ritagliate (~5.000 triangoli)
+  modelli/natura/quercia.glb       (non più usata dall'1/1/2027: gli alberi li fa lib/quartieri.js) la quercia dei parchi: legno ridotto + ciuffi di foglie su carte ritagliate (~5.000 triangoli)
 
   modelli/natura/ciottoli.glb      sette ciottoli del demo, ognuno una mesh, per il fondo del laghetto
   modelli/natura/foglie.png        la carta delle foglie: foglie di quercia del demo fotografate dall'alto, con lo sfondo trasparente

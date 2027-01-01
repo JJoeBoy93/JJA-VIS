@@ -145,7 +145,7 @@ function avvia(campo, api){
   cv.setAttribute("aria-label", "In alto!: trascina il dito a destra e a sinistra per guidare il salto");
   campo.textContent = ""; campo.appendChild(cv);
   const ctx = cv.getContext("2d");
-  let s = null, fase = "pronto", raf = 0, prima = 0, timerFine = 0, fermo = false, dpr = 1, trascina = null, pendente = 0;
+  let s = null, fase = "pronto", raf = 0, prima = 0, timerFine = 0, fermo = false, dpr = 1, trascina = null, pendente = 0, tre = null, accaduti = [];
   const tasti = {sx:false, dx:false}, scritte = {punti:-1, tempo:""}, scintille = [];
   const nuvole = Array.from({length:7}, () => ({x:Math.random(), y:Math.random(), r:26 + Math.random() * 30}));
   const stelle = Array.from({length:90}, () => ({x:Math.random(), y:Math.random(), v:0.3 + Math.random() * 0.7}));
@@ -154,7 +154,7 @@ function avvia(campo, api){
     const r = campo.getBoundingClientRect(), l = Math.max(240, r.width || 390), a = Math.max(360, r.height || 700);
     dpr = Math.min(3, window.devicePixelRatio || 1);
     cv.width = Math.round(l * dpr); cv.height = Math.round(a * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    s = s && fase !== "pronto" ? {...s, l, a} : nuovaPartita(l, a);
+    s = s && fase !== "pronto" ? {...s, l, a} : nuovaPartita(l, a); if (tre) tre.misura(l, a);
   }
   misura();
 
@@ -250,8 +250,13 @@ function avvia(campo, api){
       ctx.fillStyle = C.mostro; pillola(mx - 11, y - 24, 22, 7, 3); ctx.fill(); }
   }
 
+  const dim = () => tre && tre.misura(s.l, s.a);
+  // il 3D (palco3d.js, scene3d.js): finché non è pronto, o se il telefono non ce la fa, resta il disegno piatto qui sotto
+  import("./palco3d.js").then(m => m.monta("inalto", campo, cv)).then(t => { if (fermo) t.ferma(); else { tre = t; dim(); } }).catch(() => {});
   function disegna(dt){
     const {l, a} = s, cielo = sfondo(s.punti);
+    if (tre && !tre.disegna({s, cielo, eventi:accaduti, BASE_Y}, dt)){ tre.ferma(); tre = null; } accaduti = [];
+    if (tre){ ctx.clearRect(0, 0, l, a); scintille.length = 0; } else {
     const gr = ctx.createLinearGradient(0, 0, 0, a); gr.addColorStop(0, cielo.cima); gr.addColorStop(1, cielo.fondo);
     ctx.fillStyle = gr; ctx.fillRect(0, 0, l, a);
     if (cielo.stelle > 0){ ctx.fillStyle = "#e6f6ff";
@@ -270,7 +275,7 @@ function avvia(campo, api){
     if (!(s.causa === "caduto" && py > a + 40)){ personaggio(s.x, py); if (s.x < RP + 2) personaggio(s.x + l, py); else if (s.x > l - RP - 2) personaggio(s.x - l, py); }
     for (const p of scintille){ p.x += p.vx * dt; p.y -= p.vy * dt; p.vita -= dt; ctx.globalAlpha = Math.max(0, p.vita / 0.6); ctx.fillStyle = p.colore; ctx.fillRect(p.x - 2, sy(p.y) - 2, 4, 4); }
     for (let i = scintille.length - 1; i >= 0; i--) if (scintille[i].vita <= 0) scintille.splice(i, 1);
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = 1; }
     if (fase === "gioco"){ ctx.fillStyle = "rgba(19,40,59,.85)"; ctx.fillRect(l - 54, 10, 44, 44); ctx.fillStyle = C.tenue; ctx.fillRect(l - 40, 22, 6, 20); ctx.fillRect(l - 30, 22, 6, 20); }
     if (fase === "pronto" || fase === "pausa"){
       const [titolo, riga] = fase === "pronto" ? ["In alto!", "Tocca per partire"] : ["Pausa", "Tocca per riprendere"];
@@ -288,7 +293,7 @@ function avvia(campo, api){
     if (fase === "gioco" && dt > 0){
       let x = s.x + pendente; pendente = 0;
       if (tasti.sx !== tasti.dx) x += (tasti.dx ? 420 : -420) * dt;
-      s = avanza(s, dt, x); racconta(s.eventi); scriviBarra();
+      s = avanza(s, dt, x); racconta(s.eventi); accaduti.push(...s.eventi); scriviBarra();
       if (s.finito){ fase = "fine"; trascina = null; timerFine = setTimeout(() => { if (!fermo) api.fine(s.punti); }, 1200); }
     }
     disegna(dt);
@@ -299,7 +304,7 @@ function avvia(campo, api){
 
   return {
     ferma(){
-      fermo = true; cancelAnimationFrame(raf); clearTimeout(timerFine);
+      fermo = true; if (tre) tre.ferma(); cancelAnimationFrame(raf); clearTimeout(timerFine);
       if (ro) ro.disconnect(); else window.removeEventListener("resize", misura);
       cv.removeEventListener("pointerdown", giu); cv.removeEventListener("pointermove", sposta);
       cv.removeEventListener("pointerup", su); cv.removeEventListener("pointercancel", su);
