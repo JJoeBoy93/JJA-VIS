@@ -282,8 +282,7 @@ function avvia(campo, api){
     if (st.tre && st.partito && dt > 0){ st.lenti = dt > 0.05 ? st.lenti + dt : Math.max(0, st.lenti - dt); if (st.lenti > 3){ st.lenti = 0; st.tre.ferma(); st.tre = null; if (!st.leggero){ st.leggero = true; accendi3d(); } } }
   }
 
-  function accendi3d(){ if (/\/citta\.html$/.test(location.pathname)) return;   // 1/1/2027: per ora solo nella città di prova (citta-prova.html), finché JJ non la prova dal telefono
-    import("./furgone3d.js").then(m => { if (st.fermo || st.tre) return; const t = m.crea(box, {leggero:!!st.leggero}); t.misura(st.W, st.H); st.tre = t; }).catch(() => {}); }
+  function accendi3d(){ import("./furgone3d.js").then(m => { if (st.fermo || st.tre) return; const t = m.crea(box, {leggero:!!st.leggero}); t.misura(st.W, st.H); st.tre = t; }).catch(() => {}); }
   accendi3d();
   misura(); aggiornaBarra();
   api.esito("Tocca la strada per partire.");

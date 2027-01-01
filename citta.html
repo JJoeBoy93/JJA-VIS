@@ -315,6 +315,14 @@ body.con-nova #joy,body.con-nova #entra,body.con-nova #vai{opacity:0;pointer-eve
 #riserva{position:fixed;inset:0;z-index:25;overflow-y:auto;padding:calc(env(safe-area-inset-top,0px) + 18px) 16px 40px;background:var(--bg);-webkit-user-select:text;user-select:text}
 #riserva[hidden]{display:none}
 #riserva .dentro{max-width:560px;margin:0 auto}
+/* il pad e il mirino (1/1/2027) */
+#mirino{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid rgba(202,240,248,.9);border-radius:50%;box-shadow:0 0 12px #00B4D8,inset 0 0 6px rgba(0,180,216,.6);opacity:0;pointer-events:none;z-index:6}
+#mirino::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff}
+body.con-pad #joy,body.con-pad .gesto{opacity:0;pointer-events:none}
+body.con-pad :focus{outline:3px solid #FFD60A;outline-offset:2px}
+.avviso-pad{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:min(92vw,560px);display:grid;gap:4px;padding:12px 18px;background:rgba(2,11,24,.92);border:1px solid #00B4D8;color:#CAF0F8;font:500 14px/1.4 var(--f-testo);text-align:center;z-index:60;pointer-events:none}
+.avviso-pad b{font:800 16px/1.2 var(--f-titoli);color:#FFD60A}
+.cursore-pad{position:fixed;left:-14px;top:-14px;width:28px;height:28px;border:3px solid #FFD60A;border-radius:50%;z-index:99999;pointer-events:none;box-shadow:0 0 10px rgba(0,0,0,.6)}
 </style>
 </head>
 <body>
@@ -335,6 +343,7 @@ body.con-nova #joy,body.con-nova #entra,body.con-nova #vai{opacity:0;pointer-eve
 
 <div id="joy" aria-hidden="true"><div id="pomo"></div></div>
 <button id="vai" class="pulsante" type="button">☰ Vai a…</button>
+<div id="mirino" aria-hidden="true"></div>
 <button id="salta" class="pulsante gesto" type="button">Salta</button>
 <button id="giu" class="pulsante gesto" type="button" aria-pressed="false">Accovacciati</button>
 <button id="entra" type="button" hidden></button>
@@ -394,6 +403,10 @@ body.con-nova #joy,body.con-nova #entra,body.con-nova #vai{opacity:0;pointer-eve
 import * as THREE from "./lib/three.module.min.js";
 import { GLTFLoader } from "./lib/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "./lib/addons/utils/SkeletonUtils.js";
+import { accendi, LIVELLI as GRAFICHE } from "./lib/luce.js";   // il cielo, le ombre, i materiali, gli aloni (1/1/2027)
+import { tronco as troncoVivo } from "./lib/albero.js";
+import { inerzia, insegue, giroCorto, miscela, avanza, fase, versoPesi, PASSI as ANDATE } from "./lib/movimento.js";   // come si muovono le persone (1/1/2027, puro)
+import { nuovoPad, NEI_GIOCHI } from "./lib/pad.js";   // il pad (1/1/2027, puro)
 import { tettoPunti, assegnaPremio, primoConPunti, testoPremio } from "./giochi/fine.js";   // la fine partita, uguale per tutti i giochi (puro, provato in node)
 import { postiCabinati, postoDavanti, ingombro, macchinetta, righeInsegna } from "./giochi/sala.js";   // dove stanno i cabinati della Sala giochi (puro, provato in node)
 
@@ -965,7 +978,7 @@ function specchio(){
 
 // quello che dice l'assistente al piano terra (era il globo in cima e «per chiunque»)
 // era il 1° piano (JJ, 19/10: «è inutile, lo dice la reception tra le interazioni»). Anche i giochi: li fa chi mi costruisce
-const COSA_SO_FARE=()=>`Oggi, sul telefono di chi mi costruisce: ${VETRINA.attrezzi?VETRINA.attrezzi:"40+"} attrezzi, ${VETRINA.canzoni?VETRINA.canzoni.toLocaleString("it-IT"):"4.639"} canzoni riconosciute, 8.385 numeri civici di un paese, uno per uno. In macchina mi parli anche con la musica accesa; al lavoro metti un pacco nel giro e la giornata parte; ti ricordo sveglie, appuntamenti e compleanni; guardo le foto e cerco sul web. Per chi ha tanti appuntamenti: me li scrivi per mail, e la sera ti mando quelli di domani. E i giochi della Sala giochi li costruisce chi costruisce me.`;
+const COSA_SO_FARE=()=>`Oggi, sul telefono di chi mi costruisce: ${VETRINA.attrezzi?VETRINA.attrezzi:"40+"} attrezzi, ${VETRINA.canzoni?VETRINA.canzoni.toLocaleString("it-IT",{useGrouping:"always"}):"4.639"} canzoni riconosciute, 8.385 numeri civici di un paese, uno per uno. In macchina mi parli anche con la musica accesa; al lavoro metti un pacco nel giro e la giornata parte; ti ricordo sveglie, appuntamenti e compleanni; guardo le foto e cerco sul web. Per chi ha tanti appuntamenti: me li scrivi per mail, e la sera ti mando quelli di domani. E i giochi della Sala giochi li costruisce chi costruisce me.`;
 const GLOBO_CHI=()=>"Un assistente professionale conosce un lavoro. Io imparo chi sei: le tue abitudini, le tue giornate, quello che vuoi. Il lavoro è solo una parte di te: più mi usi, più divento tuo.";
 const GLOBO_DICE=()=>[BLOCCO(H3("Imparo te"), P("Un assistente professionale conosce un lavoro. Io imparo chi sei: le tue abitudini, le tue giornate, quello che ti preoccupa e quello che vuoi. Il lavoro è solo una parte di te. Più mi usi, più divento tuo. Uguale per tutti, diverso per ognuno.")),
         BLOCCO(H3("Da dove nasco"), P("Chi mi costruisce ha molte vite insieme: una ditta di trasporti, il furgone da corriere ogni mattina, il codice la notte, le isole di Fortnite di cui è creatore ufficiale. Cercava qualcosa che lo aiutasse in tutte. Non l'ha trovato, e ha deciso di costruirlo.")), BLOCCO(H3("Per chiunque"), P("Chiunque, ovunque nasca e qualunque lavoro faccia, ha diritto al suo assistente personale. Il corriere di Milano, il farmacista di Tokyo, l'agricoltore del Brasile, il meccanico del Cairo. Parto dal lavoro che conosco meglio, la consegna, e da lì vado verso tutti.")),
@@ -1741,7 +1754,7 @@ fetch(PORTA+"/vetrina").then(r=>r.ok?r.json():{}).then(v=>{
   VETRINA={attrezzi:Number.isInteger(v.attrezzi)?v.attrezzi:0, canzoni:Number.isInteger(v.canzoni)?v.canzoni:0};
   const parti=[];
   if(Number.isInteger(v.attrezzi)) parti.push(`<b>${v.attrezzi}</b> attrezzi`);
-  if(Number.isInteger(v.canzoni)) parti.push(`<b>${v.canzoni.toLocaleString("it-IT")}</b> canzoni imparate`);
+  if(Number.isInteger(v.canzoni)) parti.push(`<b>${v.canzoni.toLocaleString("it-IT",{useGrouping:"always"})}</b> canzoni imparate`);
   if(parti.length) $("numeri").innerHTML=parti.join(" · ");
 }).catch(()=>{});
 disegnaGiro();
@@ -1876,11 +1889,26 @@ const ANIM={};
 function animazioni(corpo){ if(!ANIM[corpo]){ ANIM[corpo]={clip:null}; caricatore.loadAsync(`modelli/animazioni/persona-${corpo}.glb`).then(g=>{ ANIM[corpo].clip=g.animations; }).catch(()=>{ ANIM[corpo].errore=true; }); } return ANIM[corpo].clip; }
 // il mixer nasce la prima volta che serve (le clip possono arrivare dopo la skin); fino ad allora il passo resta quello a mano
 function mixer(av){ const u=av.userData; if(!u.anim) return null; if(u.mixer) return u.mixer; const c=animazioni(u.corpo); if(!c) return null;
-  u.mixer=new THREE.AnimationMixer(u.radice); u.azioni={}; c.forEach(cl=>{ u.azioni[cl.name]=u.mixer.clipAction(cl); }); u.t=performance.now(); return u.mixer; }
-function suona(av, nome, scala=1){ const u=av.userData, m=mixer(av); if(!m) return false; const ora=performance.now(), dt=Math.min(0.1,(ora-(u.t||ora))/1000); u.t=ora;
-  const a=u.azioni[nome]; if(!a) return false;
-  if(u.inCorso!==a){ a.reset().play(); if(u.inCorso) a.crossFadeFrom(u.inCorso,0.25,false); u.inCorso=a; u.clip=nome; u.clipDa=ora; }
-  a.timeScale=scala; m.update(dt);
+  u.mixer=new THREE.AnimationMixer(u.radice); u.azioni={}; u.durate={}; u.sfasa={}; u.pesi={}; u.passo=0;
+  c.forEach(cl=>{ u.azioni[cl.name]=u.mixer.clipAction(cl); u.durate[cl.name]=cl.duration; u.sfasa[cl.name]=sfasamento(cl); }); u.t=performance.now(); return u.mixer; }
+// dove sta il passo in ogni clip (la coscia sinistra avanti): così mescolandole i piedi vanno insieme. Una volta per clip
+const SFASA=new WeakMap();
+function sfasamento(cl){ if(!ANDATE.some(p=>p[0]===cl.name&&p[1])) return 0; if(SFASA.has(cl)) return SFASA.get(cl); let f=0;
+  const tr=n=>cl.tracks.find(t=>t.name===n+".quaternion"), a=tr("thigh_l"), b=tr("thigh_r");
+  if(a&&b){ const ia=a.createInterpolant(), ib=b.createInterpolant(), N=32, v=[]; for(let i=0;i<N;i++){ const t=i/N*cl.duration; v.push([...ia.evaluate(t)].concat([...ib.evaluate(t)])); }
+    // la componente che si muove di più della coscia sinistra è lo slancio avanti-indietro; la destra dà il verso
+    let m=0, var0=-1; for(let k=0;k<4;k++){ const x=v.map(q=>q[k]), med=x.reduce((p,q)=>p+q)/N, va=x.reduce((p,q)=>p+(q-med)**2,0); if(va>var0){ var0=va; m=k; } }
+    f=fase(v.map(q=>q[m])); }
+  SFASA.set(cl,f); return f; }
+// un fotogramma delle clip: «voluti» = quanto deve pesare ognuna; ci si arriva con dolcezza, e i passi vanno a tempo fra loro
+function mischia(av, voluti, forza, nome, scala=1, v=0){ const u=av.userData, m=mixer(av); if(!m) return false; for(const n in voluti) if(!u.azioni[n]) return false;
+  const ora=performance.now(), dt=Math.min(0.1,(ora-(u.t||ora))/1000); u.t=ora;
+  if(!Object.keys(u.pesi).length) Object.assign(u.pesi,voluti); else versoPesi(u.pesi,voluti,forza,dt);
+  const k=u.radice&&u.radice.scale?u.radice.scale.x:1; u.passo=(u.passo+avanza(v,u.pesi,u.durate,k,dt))%1;
+  for(const n in u.azioni){ const a=u.azioni[n], w=u.pesi[n]||0; if(!w){ if(a.isRunning()||a.enabled&&a.time) a.stop(); continue; }
+    if(!a.isRunning()) a.reset().play(); a.setEffectiveWeight(w);
+    if(u.sfasa[n]||ANDATE.some(p=>p[0]===n&&p[1])){ a.timeScale=0; a.time=((u.passo+u.sfasa[n])%1)*u.durate[n]; } else a.timeScale=n===nome?scala:1; }
+  if(u.clip!==nome){ u.clip=nome; u.clipDa=ora; } u.inCorso=u.azioni[nome]; m.update(dt); u.dt=dt;
   u.gambe.forEach(g=>g.rotation.x=0); (u.ginocchia||[]).forEach(g=>g.rotation.x=0);   // le maniglie del passo a mano non contano più: niente valori vecchi nei ganci
   // seduti le braccia non sono nella clip (restano lungo i fianchi): il mixer non le tocca, quindi ogni fotogramma tornano a
   // riposo. Prima restavano dov'erano e il braccio alzato veniva rigirato a ogni fotogramma: il braccio girava (JJ, 10/10)
@@ -1889,6 +1917,18 @@ function suona(av, nome, scala=1){ const u=av.userData, m=mixer(av); if(!m) retu
   if(!u.alzato) u.braccia.forEach(h=>h.rotation.x=0);
   const b=u.braccia[1]; if(b&&b.osso&&Math.abs(b.rotation.x)>0.01){ qX.setFromAxisAngle(b.asse||asseX,b.rotation.x); b.osso.quaternion.multiply(qX); }
   return true; }
+// il corpo segue quello che fa: si piega dentro la curva, avanti quando scatta, indietro quando frena; la testa guarda dove guardi
+function pende(av, v, dt){ const u=av.userData, R=u.radice; if(!R||!dt) return; const giro=giroCorto(av.rotation.y-(u.ryPrima??av.rotation.y))/dt, spinta=(v-(u.vPrima??v))/dt; u.ryPrima=av.rotation.y; u.vPrima=v;
+  const lim=(x,m)=>Math.max(-m,Math.min(m,x)); u.cz=insegue(u.cz||0,lim(-giro*v*0.011,0.17),7,dt); u.cx=insegue(u.cx||0,lim(spinta*0.012,0.12)+v*0.006,6,dt); R.rotation.z=u.cz; R.rotation.x=u.cx; }
+function dritto(av){ const R=av.userData.radice; if(R&&(R.rotation.x||R.rotation.z)){ R.rotation.x=R.rotation.z=0; av.userData.cx=av.userData.cz=0; } }
+const qT=new THREE.Quaternion(), vT=new THREE.Vector3();
+function guardaVerso(av, angolo, dt){ const u=av.userData, t=u.ossiN&&(u.ossiN.Head||u.ossiN.head), c=u.ossiN&&u.ossiN.neck_01; if(!t||!u.mixer) return; u.sguardo=insegue(u.sguardo||0,Math.max(-0.95,Math.min(0.95,angolo)),6,dt);
+  for(const [o,q] of [[c,0.35],[t,0.65]]) if(o&&o.parent){ o.parent.getWorldQuaternion(qT).invert(); vT.set(0,1,0).applyQuaternion(qT); qX.setFromAxisAngle(vT,u.sguardo*q); o.quaternion.premultiply(qX); } }
+function suona(av, nome, scala=1){ const svelto=nome.startsWith("Jump"); if(!svelto&&!nome.startsWith("Crouch")) dritto(av); return mischia(av,{[nome]:1},svelto?20:11,nome,scala); }
+// camminare, correre, fermarsi: tutto è una velocità sola che cambia con dolcezza
+function andatura_(av, v){ const u=av.userData; if(!mixer(av)) return false; const ora=performance.now(), dt=Math.min(0.1,(ora-(u.t||ora))/1000);
+  u.vLiscia=insegue(u.vLiscia??v,v,v<(u.vLiscia||0)?12:10,dt); if(v===0&&u.vLiscia<0.03) u.vLiscia=0; const k=u.radice&&u.radice.scale?u.radice.scale.x:1, M=miscela(u.vLiscia,k);
+  const capo=Object.entries(M).sort((a,b)=>b[1]-a[1])[0][0]; pende(av,u.vLiscia,dt); return mischia(av,M,14,capo,1,u.vLiscia); }
 function caricaModello(url){ if(MODELLI[url]) return MODELLI[url];
   MODELLI[url]={pronto:false}; caricatore.load(url,g=>{ MODELLI[url]={pronto:true,scena:g.scene}; arrivate(); rivesti(); if(scena.rivestiDentro) scena.rivestiDentro(); },undefined,e=>{ MODELLI[url]={pronto:false,errore:String(e&&e.message||e)}; });
   return MODELLI[url]; }
@@ -1999,18 +2039,14 @@ function misuraGambe(av){ const u=av.userData, gb=u.gambe[0]&&u.gambe[0].osso, g
   av.updateMatrixWorld(true); const v=new THREE.Vector3(), r={anca:+gb.getWorldPosition(v).y.toFixed(2)};
   if(gn){ r.ginocchio=+gn.getWorldPosition(v).y.toFixed(2); const pd=gn.children.find(c=>c.isBone); if(pd) r.piede=+pd.getWorldPosition(v).y.toFixed(2); }
   return r; }
-function cammina(av, passo){
+function cammina(av, passo, vel){   // vel: metri al secondo, se chi chiama la sa (a pochi fotogrammi ricavarla dal tempo sbagliava)
   const u=av.userData;
-  if(u.anim){ const ora=performance.now(), dt=Math.max(0.008,(ora-(u.t||ora))/1000||0.016), v=passo/1.9/dt;   // metri al secondo
-    // le clip di Kevin sono registrate a 2 m/s (camminata), 4 (corsa) e 6 (scatto), su un corpo alto come il nostro senza la
-    // scala: la velocità della clip segue quella vera, se no i piedi pattinano (JJ, 9/10: «troppo veloce rispetto l'andatura»)
-    const k=u.radice&&u.radice.scale?u.radice.scale.x:1, scegli=v<3.2?["Walk_Loop",2]:v<5.5?["Jog_Fwd_Loop",4]:["Sprint_Loop",6];
-    if(suona(av,scegli[0],Math.max(0.35,Math.min(1.4,v/(scegli[1]*k))))) return; } u.fase+=passo; const a=Math.sin(u.fase)*0.6*Math.min(1,passo*20);
+  if(u.anim){ const dt=Math.max(0.008,(performance.now()-(u.t||0))/1000||0.016); if(andatura_(av,Math.min(9,vel??passo/1.9/dt))) return; } u.fase+=passo; const a=Math.sin(u.fase)*0.6*Math.min(1,passo*20);
   u.gambe[0].rotation.x=a; u.gambe[1].rotation.x=-a;
   if(!u.ferme){ u.braccia[0].rotation.x=-a*0.8; if(!u.alzato) u.braccia[1].rotation.x=a*0.8; }
   (u.ginocchia||[]).forEach(g=>g.rotation.x*=0.7); applicaOssa(av);
 }
-function fermo(av){ const u=av.userData; if(u.anim && suona(av,"Idle_Loop")) return; u.gambe.forEach(g=>g.rotation.x*=0.8); (u.ginocchia||[]).forEach(g=>g.rotation.x*=0.7); if(!u.ferme){ u.braccia[0].rotation.x*=0.8; if(!u.alzato) u.braccia[1].rotation.x*=0.8; } applicaOssa(av); }
+function fermo(av){ const u=av.userData; if(u.anim && andatura_(av,0)) return; u.gambe.forEach(g=>g.rotation.x*=0.8); (u.ginocchia||[]).forEach(g=>g.rotation.x*=0.7); if(!u.ferme){ u.braccia[0].rotation.x*=0.8; if(!u.alzato) u.braccia[1].rotation.x*=0.8; } applicaOssa(av); }
 
 // ── insegne e facciate, disegnate nel telefono ──
 const INSEGNE=new Map();
@@ -2030,16 +2066,25 @@ function insegna(titolo, sotto, larghezza, colore="#CAF0F8"){
   const materiale=new THREE.MeshBasicMaterial({map:tex(c)}); INSEGNE.set(chiave, materiale);
   return new THREE.Mesh(new THREE.PlaneGeometry(larghezza, larghezza/4), materiale);
 }
-function facciata(w,h,{muro="#c9b9a0",porta=false,vetrine=0,serranda=false,vetro=false,luce=0.7,seme=1}){
-  const k=24, cw=Math.max(16,Math.round(w*k)), ch=Math.max(16,Math.round(h*k));
+function facciata(w,h,{muro="#c9b9a0",porta=false,vetrine=0,serranda=false,vetro=false,luce=0.7,seme=1,fine=false,mattoni=false}){
+  const k=fine?44:24, cw=Math.max(16,Math.round(w*k)), ch=Math.max(16,Math.round(h*k));
   const c=tela(cw,ch), e=tela(cw,ch), x=c.getContext("2d"), y=e.getContext("2d");
   let s=seme*9301; const rnd=()=>((s=(s*9301+49297)%233280)/233280);
   x.fillStyle=muro; x.fillRect(0,0,cw,ch); y.fillStyle="#000"; y.fillRect(0,0,cw,ch);
-  x.fillStyle="rgba(0,0,0,.08)"; for(let r=0;r<ch;r+=12) x.fillRect(0,r,cw,1);
+  if(!fine){ x.fillStyle="rgba(0,0,0,.08)"; for(let r=0;r<ch;r+=12) x.fillRect(0,r,cw,1); }
+  else if(mattoni){ const mh=k*0.16, mw=k*0.42; for(let r=0,q=0;r<ch;r+=mh,q++) for(let u=-(q%2)*mw/2;u<cw;u+=mw){ const t=rnd(); x.fillStyle=t<.5?`rgba(0,0,0,${t*.30})`:`rgba(255,214,180,${(t-.5)*.22})`; x.fillRect(u+1,r+1,mw-1.5,mh-1.5); x.fillStyle="rgba(20,12,10,.38)"; x.fillRect(u,r,mw,1.3); x.fillRect(u,r,1.3,mh); } }
+  else { for(let q=0;q<cw*ch/260;q++){ const t=rnd(), R=2+rnd()*9; x.fillStyle=t<.5?"rgba(0,0,0,.035)":"rgba(255,255,255,.035)"; x.beginPath(); x.arc(rnd()*cw,rnd()*ch,R,0,7); x.fill(); }   // intonaco
+    for(let q=0;q<w*1.5;q++){ const u=rnd()*cw, g=x.createLinearGradient(0,0,0,ch*(.3+rnd()*.5)); g.addColorStop(0,"rgba(0,0,0,.16)"); g.addColorStop(1,"rgba(0,0,0,0)"); x.fillStyle=g; x.fillRect(u,0,2+rnd()*7,ch); } }   // le colature dell'acqua dal tetto
+  { const g=x.createLinearGradient(0,ch-1.3*k,0,ch); g.addColorStop(0,"rgba(0,0,0,0)"); g.addColorStop(1,"rgba(0,0,0,.45)"); x.fillStyle=g; x.fillRect(0,ch-1.3*k,cw,1.3*k); }   // lo sporco vicino a terra
   x.fillStyle="rgba(0,0,0,.25)"; x.fillRect(0,ch-0.5*k,cw,0.5*k);
-  const fin=(fx,fy,fw,fh,acc,col)=>{ x.fillStyle=acc?(col||"#ffe2a8"):"#0b1a2a"; x.fillRect(fx,fy,fw,fh);
-    x.strokeStyle="rgba(0,0,0,.45)"; x.lineWidth=2; x.strokeRect(fx,fy,fw,fh);
-    if(acc){ y.fillStyle=col||"#ffd9a0"; y.fillRect(fx+2,fy+2,fw-4,fh-4); } };
+  const fin=(fx,fy,fw,fh,acc,col)=>{ if(!fine){ x.fillStyle=acc?(col||"#ffe2a8"):"#0b1a2a"; x.fillRect(fx,fy,fw,fh); x.strokeStyle="rgba(0,0,0,.45)"; x.lineWidth=2; x.strokeRect(fx,fy,fw,fh); if(acc){ y.fillStyle=col||"#ffd9a0"; y.fillRect(fx+2,fy+2,fw-4,fh-4); } return; }
+    const b=k*0.09; x.fillStyle="rgba(0,0,0,.32)"; x.fillRect(fx-b*.6,fy+b*.6,fw+b*2.4,fh+b*2.2);   // l'ombra della cornice
+    x.fillStyle="#d8cfc0"; x.fillRect(fx-b,fy-b,fw+2*b,fh+2*b); x.fillStyle="#efe7d8"; x.fillRect(fx-b*2,fy+fh+b*.4,fw+4*b,b*1.3);
+    const G=x.createLinearGradient(fx,fy,fx+fw*.4,fy+fh); G.addColorStop(0,acc?"#7a5a34":"#2c4260"); G.addColorStop(.5,acc?"#3b2a18":"#101d30"); G.addColorStop(1,acc?"#1f160d":"#0a1422"); x.fillStyle=G; x.fillRect(fx,fy,fw,fh);
+    const caldo=col||["#ffcf8a","#ffdba6","#ffc070"][Math.floor(rnd()*3)];
+    if(acc){ const E=y.createRadialGradient(fx+fw*(.3+rnd()*.4),fy+fh*.28,fw*.05,fx+fw/2,fy+fh*.45,Math.max(fw,fh)*.85); E.addColorStop(0,"#fff6e2"); E.addColorStop(.35,caldo); E.addColorStop(1,"#3a2410"); y.fillStyle=E; y.fillRect(fx,fy,fw,fh);
+      y.fillStyle="rgba(0,0,0,.5)"; const t=rnd(); if(fw<2*k){ const q=fw*(.14+.2*t); y.fillRect(fx,fy,q,fh); y.fillRect(fx+fw-q*.8,fy,q*.8,fh); } else for(let q=0;q<4;q++) y.fillRect(fx+fw*(.06+q*.24),fy+fh*(.62+.1*rnd()),fw*.16,fh*.4); }   // le tende, o la merce in vetrina
+    const mx=Math.max(1,Math.round(fw/(0.75*k))); x.fillStyle="#cfc5b4"; y.fillStyle="#000"; for(let q=1;q<mx;q++){ x.fillRect(fx+fw*q/mx-b*.35,fy,b*.7,fh); y.fillRect(fx+fw*q/mx-b*.35,fy,b*.7,fh); } if(fh>1.2*k&&fw<2*k){ x.fillRect(fx,fy+fh*.34,fw,b*.6); y.fillRect(fx,fy+fh*.34,fw,b*.6); } };
   if(vetro){ for(let px=0.4*k;px<cw-0.4*k;px+=1.6*k){ fin(px,0.7*k,1.3*k,ch-1.3*k,true,"#9fe9ff"); } return {map:tex(c),emi:tex(e)}; }
   const piani=Math.max(1,Math.floor(h/3));
   const colonne=Math.max(1,Math.floor(w/2.4));
@@ -2106,17 +2151,17 @@ async function costruisci(){
   S.fog=new THREE.Fog(0x061428, 70, 210);
   const cam=new THREE.PerspectiveCamera(innerHeight>innerWidth?68:58, innerWidth/innerHeight, 0.1, 420);
 
-  S.add(new THREE.HemisphereLight(0xdde8ff, 0x2a2622, 1.7));
+  const emisfero=new THREE.HemisphereLight(0xdde8ff, 0x2a2622, 1.7), vecchioCielo=[]; S.add(emisfero);
   const luna=new THREE.DirectionalLight(0xfff1dc, 1.4); luna.position.set(-30,60,25); S.add(luna);
 
   // cielo: sfumatura e stelle
   { const c=tela(4,256), x=c.getContext("2d"), gr=x.createLinearGradient(0,0,0,256);
     gr.addColorStop(0,"#01060f"); gr.addColorStop(0.55,"#071a33"); gr.addColorStop(0.8,"#16324f"); gr.addColorStop(1,"#3a2a3f");
     x.fillStyle=gr; x.fillRect(0,0,4,256);
-    S.add(new THREE.Mesh(new THREE.SphereGeometry(320,24,16), new THREE.MeshBasicMaterial({map:tex(c),side:THREE.BackSide,fog:false})));
+    vecchioCielo.push(new THREE.Mesh(new THREE.SphereGeometry(320,24,16), new THREE.MeshBasicMaterial({map:tex(c),side:THREE.BackSide,fog:false}))); S.add(vecchioCielo[0]);
     const p=[]; for(let i=0;i<700;i++){ const t=Math.random()*Math.PI*2, f=Math.random()*1.25; p.push(Math.cos(t)*Math.cos(f)*300, Math.sin(f)*300+10, Math.sin(t)*Math.cos(f)*300); }
     const sg=new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.Float32BufferAttribute(p,3));
-    S.add(new THREE.Points(sg, new THREE.PointsMaterial({color:0xcaf0f8,size:1.6,sizeAttenuation:false,fog:false}))); }
+    vecchioCielo.push(new THREE.Points(sg, new THREE.PointsMaterial({color:0xcaf0f8,size:1.6,sizeAttenuation:false,fog:false}))); S.add(vecchioCielo[1]); }
 
   // ── il suolo: prato, la piazza tonda con la griglia della pagina, l'anello tondo ──
   // JJ, 11/10: «il prato, il fondo del laghetto fallo con i ciottoli e il pavimento della piazza con i sanpietrini». Texture CC0
@@ -2216,13 +2261,18 @@ async function costruisci(){
       toccabili.push([tocco,chiave]); continue;
     }
 
-    const lato=facciata(P.d,P.h,{muro:P.muro,luce:P.luce??0.6,seme:seme++, vetro:false});
-    const fr=facciata(P.w,P.h,{muro:P.muro,porta:P.porta,vetrine:P.vetrine,serranda:P.serranda,vetro:P.vetro,luce:P.luce??0.6,seme:seme++});
-    const retro=facciata(P.w,P.h,{muro:P.muro,luce:P.luce??0.6,seme:seme++});
+    const DETT={fine:true,mattoni:P.id==="cafe"||P.id==="ristorante"};   // i palazzi della città, da vicino: definiti
+    const lato=facciata(P.d,P.h,{muro:P.muro,luce:P.luce??0.6,seme:seme++, vetro:false,...DETT});
+    const fr=facciata(P.w,P.h,{muro:P.muro,porta:P.porta,vetrine:P.vetrine,serranda:P.serranda,vetro:P.vetro,luce:P.luce??0.6,seme:seme++,...DETT});
+    const retro=facciata(P.w,P.h,{muro:P.muro,luce:P.luce??0.6,seme:seme++,...DETT});
     const M=t=>new THREE.MeshLambertMaterial({map:t.map,emissiveMap:t.emi,emissive:0xffffff,emissiveIntensity:0.95});
     const tetto=mat(0x2b2f36);
     const corpo=new THREE.Mesh(new THREE.BoxGeometry(P.w,P.h,P.d), [M(lato),M(lato),tetto,tetto,M(fr),M(retro)]);
     corpo.position.y=P.h/2; g.add(corpo); toccabili.push([corpo,chiave]); muri.push(corpo);
+    if(!P.vetro){ const chiaro=["cinema","giochi"].includes(P.id)?0x3a2d52:P.id==="torre"?0x24506f:0xe6dccb, n=Math.max(1,Math.floor(P.h/3));   // in rilievo: prendono luce e fanno ombra
+      for(let q=1;q<=n;q++){ const y0=q*3+0.28; if(y0>P.h-0.4) break; if(P.id==="torre"&&q%2) continue; const mc=scatola(P.w+0.16,0.14,P.d+0.16,chiaro); mc.position.y=y0; g.add(mc); }
+      const zoc=scatola(P.w+0.14,0.5,P.d+0.14,0x6c665f); zoc.position.y=0.25; if(P.id!=="athena") g.add(zoc);
+      for(const sx of [-1,1]) for(const sz of [-1,1]){ const an=scatola(0.34,P.h-0.1,0.34,chiaro); an.position.set(sx*(P.w/2-0.11),P.h/2,sz*(P.d/2-0.11)); g.add(an); } }
     if(P.vetro){ const cornice=scatola(P.w+0.3,0.5,P.d+0.3,0x0D3A5C); cornice.position.y=P.h+0.25; g.add(cornice);
       const lin=scatola(P.w+0.32,0.08,0.08,P.palestra?0x2ECC71:0x00B4D8,true); lin.position.set(0,P.h+0.5,P.d/2+0.15); g.add(lin); }
     if(P.tetto==="falde"){
@@ -2412,7 +2462,7 @@ async function costruisci(){
   // 6/10: l'acqua arrivava a 6,00 e il muretto comincia a 6,10: 10 cm di pavimento a vista tutto intorno. Ora va sotto il muretto
 const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCHINE_R=11, pesci=[];
   { const R=(COLLINA.r**2+COLLINA.h**2)/(2*COLLINA.h);
-    const col=new THREE.Mesh(new THREE.SphereGeometry(R,40,10,0,Math.PI*2,0,Math.asin(COLLINA.r/R)), mat(0x3f8f3a)); col.position.y=COLLINA.h-R; S.add(col);
+    const col=new THREE.Mesh(new THREE.SphereGeometry(R,40,10,0,Math.PI*2,0,Math.asin(COLLINA.r/R)), mat(0x3c5f2a)); col.position.y=COLLINA.h-R; S.add(col); scena._collina=col;
     const acqua=new THREE.Mesh(new THREE.RingGeometry(ACQUA[0]-0.1,ACQUA[1],64), new THREE.MeshLambertMaterial({color:0x1f8fbf,transparent:true,opacity:0.85,emissive:0x0b3a55}));
     acqua.rotation.x=-Math.PI/2; acqua.position.y=0.06; S.add(acqua); scena._acqua=acqua;
     // i pesci (JJ, 6/10: «se ci puoi aggiungere dei pesci che nuotano»): sotto il pelo dell'acqua, girano intorno alla collinetta
@@ -2446,22 +2496,23 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
       f.coda.rotation.y=Math.sin(t*9+f.fase)*0.5; } }
   scena._pesci=()=>pesci.map(f=>({x:+f.g.position.x.toFixed(3),z:+f.g.position.z.toFixed(3),y:f.g.position.y,r:+Math.hypot(f.g.position.x,f.g.position.z).toFixed(2)}));
   const albero=new THREE.Group(); albero.position.y=COLLINA.h-0.05; S.add(albero);   // sulla cima della collinetta
-  { const tronco=cilindro(0.75,1.5,7.5,0x2a2420,10); tronco.position.y=3.75; albero.add(tronco);
-    for(let i=0;i<6;i++){ const r=cilindro(0.18,0.5,3.2,0x2a2420,6); const a=i/6*Math.PI*2; r.position.set(Math.sin(a)*1.6,0.35,Math.cos(a)*1.6); r.rotation.set(Math.cos(a)*1.35,0,-Math.sin(a)*1.35); albero.add(r); }
-    for(let i=0;i<7;i++){ const b=cilindro(0.15,0.4,4.5,0x2a2420,6); const a=i/7*Math.PI*2+0.3; b.position.set(Math.sin(a)*1.6,8.2,Math.cos(a)*1.6); b.rotation.set(Math.cos(a)*0.9,0,-Math.sin(a)*0.9); albero.add(b); }
-    const vena=scatola(0.06,6,0.06,0x00B4D8,true); vena.position.set(0,3.6,0.98); vena.rotation.x=-0.1; albero.add(vena);
+  { const V=troncoVivo(), gv=new THREE.BufferGeometry(); gv.setAttribute("position",new THREE.Float32BufferAttribute(V.pos,3)); gv.setAttribute("uv",new THREE.Float32BufferAttribute(V.uv,2)); gv.setIndex(V.ind); gv.computeVertexNormals();
+    const cort=tela(256,256), xc=cort.getContext("2d"); xc.fillStyle="#6a5240"; xc.fillRect(0,0,256,256);   // la corteccia: solchi in verticale, ripetibili
+    for(let i=0;i<340;i++){ const x0=(i*97.3)%256, y0=(i*61.7)%256, l=24+(i*13)%70; xc.strokeStyle=i%3?`rgba(28,18,12,${0.25+(i%5)*0.1})`:"rgba(160,128,98,.35)"; xc.lineWidth=1+(i%4); for(const dx of [-256,0,256]) for(const dy of [-256,0]){ xc.beginPath(); xc.moveTo(x0+dx,y0+dy); xc.quadraticCurveTo(x0+dx+6*Math.sin(i),y0+dy+l/2,x0+dx,y0+dy+l); xc.stroke(); } }
+    const tc=tex(cort); tc.wrapS=tc.wrapT=THREE.RepeatWrapping; const legno=new THREE.Mesh(gv,new THREE.MeshLambertMaterial({map:tc})); legno.name="tronco"; albero.add(legno); scena._legno=legno; scena._punte=V.punte;
+    
     const chioma=new THREE.Group(); chioma.position.y=9.5; albero.add(chioma); scena._chioma=chioma;
-    const N=72, PER=7; const foglie=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.2,0), new THREE.MeshBasicMaterial({color:0xffffff}), N*PER);
+    const N=72, PER=7; const foglie=new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.15,0).scale(0.75,1.5,0.35), new THREE.MeshBasicMaterial({color:0xffffff}), N*PER), luciole=[];
     const m4=new THREE.Matrix4(), col=new THREE.Color(); const fili=[]; let n=0, piuBassa=null;
     for(let s=0;s<N;s++){ const a=s*2.39996, rr=1.8+Math.sqrt(s/N)*5.6, sx=Math.sin(a)*rr, sz=Math.cos(a)*rr, sy=1.2-rr*0.18;
       const lung=3+((s*37)%10)/10*3.2;
-      for(let k=0;k<PER;k++){ const y=sy-k*(lung/PER); m4.makeTranslation(sx+Math.sin(k)*0.1,y,sz+Math.cos(k)*0.1); foglie.setMatrixAt(n,m4);
+      for(let k=0;k<PER;k++){ const y=sy-k*(lung/PER); m4.makeRotationY((s*7+k)*1.3).setPosition(sx+Math.sin(k)*0.1,y,sz+Math.cos(k)*0.1); foglie.setMatrixAt(n,m4); luciole.push([sx+Math.sin(k)*0.1,y,sz+Math.cos(k)*0.1]);
         col.setHex([0x00B4D8,0x48CAE4,0x7ff0ff,0x2ad4c0][(s+k)%4]); foglie.setColorAt(n,col);
         if(!piuBassa || y<piuBassa.y) piuBassa={n,x:sx,y,z:sz}; n++; }
       fili.push(sx,sy+0.3,sz, sx,sy-lung,sz); }
     if(nomeAssistente() && piuBassa){ col.setHex(0xFFD60A); foglie.setColorAt(piuBassa.n,col);
       const oro=palla(0.34,0xFFD60A,true,10); oro.position.set(piuBassa.x,piuBassa.y,piuBassa.z); chioma.add(oro); scena._oro=oro; }
-    foglie.instanceColor.needsUpdate=true; chioma.add(foglie);
+    foglie.instanceColor.needsUpdate=true; chioma.add(foglie); scena._luciole=luciole;
     const fg=new THREE.BufferGeometry(); fg.setAttribute("position", new THREE.Float32BufferAttribute(fili,3));
     chioma.add(new THREE.LineSegments(fg, new THREE.LineBasicMaterial({color:0x48CAE4,transparent:true,opacity:.35})));
     const cuore=new THREE.PointLight(0x48CAE4, 160, 30, 2); cuore.position.y=7; albero.add(cuore);
@@ -2509,7 +2560,7 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
     const luci=new THREE.InstancedMesh(new THREE.SphereGeometry(0.26,8,6), mat(0xffe7b0,true), lamp.length);
     const m4=new THREE.Matrix4();
     lamp.forEach(([x,z],i)=>{ m4.makeTranslation(x,2.1,z); pali.setMatrixAt(i,m4); m4.makeTranslation(x,4.3,z); luci.setMatrixAt(i,m4); solidi.push({cerchio:true,x,z,r:0.3,lampione:true}); });
-    S.add(pali,luci);
+    S.add(pali,luci); scena._lampioni=lamp;
     // gli alberi: i parchi negli angoli fra il reattore e il quadrato (JJ, 10/10: «aiutati con dei parchetti o qualche statua
     // inerente per non lasciare buchi»), lontano dalle diagonali e dalle statue, e il bosco fuori città
     const alberi=[];
@@ -3160,7 +3211,7 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
       if(d.stato==="in piedi"){ fermo(g); if(d.t<0){ d.stato="torna"; d.st={meta:new THREE.Vector3(d.posto.x+0.6,0,d.posto.z+0.2),tappe:[],fermoDa:0,distPrima:Infinity,salti:0}; } continue; }
       const r=versoTappa(g,d.st,dt,1.3,()=>{ if(d.stato==="va"){ d.stato="in piedi"; d.t=4+Math.random()*6; }
         else if(alBar===d.posto){ d.stato="in piedi"; d.t=8; } else { d.stato="seduto"; d.t=12+Math.random()*25; } });
-      if(r){ const [vx,vz,vel]=r; g.position.x+=vx*vel*dt; g.position.z+=vz*vel*dt; g.rotation.y=Math.atan2(vx,vz); cammina(g,vel*dt); } }
+      if(r){ const [vx,vz,vel]=r; g.position.x+=vx*vel*dt; g.position.z+=vz*vel*dt; g.rotation.y=Math.atan2(vx,vz); cammina(g,vel*dt*1.9,vel); } }
     // (non gesto(): quello porta il salto e l'accovacciarsi di chi gioca, e lo darebbe anche agli dèi)
   }
   scena.deiAlLavoro=()=>attiva&&attiva.S&&attiva.S.userData.dei?attiva.S.userData.dei.map(d=>d.stato):[];
@@ -3174,8 +3225,9 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
       if(r){ [vx,vz,vel]=r; const ya=Math.atan2(-vx,-vz); let dy=ya-stato.yaw; dy=Math.atan2(Math.sin(dy),Math.cos(dy)); stato.yaw+=dy*Math.min(1,dt*2.5); } }
     if(alBar && vel>0){ scena.alzatiDalBar(); }   // muovendo il cerchio ci si alza dal tavolino
     if(alBar){ posaSeduta(tuStanza); tuStanza.position.y=altezzaSeduta(tuStanza,alBar.y,alBar.piano); allineaSeduta(tuStanza,alBar); tuStanza.userData.braccia[1].rotation.x=tStanza<boccaFino?-2.1:0; }
+    if(alBar||cartaAperta) VEL.x=VEL.z=0; else { const q=inerzia(VEL,vx*vel||0,vz*vel||0,dt,{parte:9,ferma:13}); if(q>0){ vx=VEL.x/q; vz=VEL.z/q; } vel=q; }
     if(vel>0){ tuStanza.position.x+=vx*vel*dt; tuStanza.position.z+=vz*vel*dt; spingiDentro(tuStanza.position,0.4);
-      const ry=Math.atan2(vx,vz); let dr=ry-tuStanza.rotation.y; dr=Math.atan2(Math.sin(dr),Math.cos(dr)); tuStanza.rotation.y+=dr*Math.min(1,dt*12); if(!gesto(tuStanza,vel)) cammina(tuStanza,vel*dt*1.9); }
+      const ry=Math.atan2(vx,vz); tuStanza.rotation.y+=giroCorto(ry-tuStanza.rotation.y)*(1-Math.exp(-dt*11)); if(!gesto(tuStanza,vel)) cammina(tuStanza,vel*dt*1.9,vel); }
     else if(!alBar){ if(!gesto(tuStanza,0)) fermo(tuStanza); }
     // vicino a una cosa, o alla porta?
     let uso=null; const p=tuStanza.position;
@@ -3229,16 +3281,51 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
   scena.altezze=()=>{ const r={}; for(const k of SKIN){ const m=avatarDaSkin({...citta,skin:k.id,corpo:"uomo"}); if(!m){ r[k.id]=null; continue; } m.updateMatrixWorld(true); const b=new THREE.Box3(); m.traverse(o=>{ if(o.isMesh&&!/^attributi/.test(o.name)) b.expandByObject(o,true); }); r[k.id]=+(b.max.y-b.min.y).toFixed(2); } return r; };   // senza elmi, lance e tridenti degli dèi
   scena.panchine=()=>panchine.map(b=>({x:+b.x.toFixed(2),z:+b.z.toFixed(2)}));
   scena.albero=()=>scena._albero;
+  // un telefono che disegna senza scheda grafica (e il collaudo) parte da «leggera»
+  function senzaScheda(){ try{ const g=renderer.getContext(), e=g.getExtension("WEBGL_debug_renderer_info"); return /swiftshader|llvmpipe|software/i.test(String(e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):"")); }catch(_){ return false; } }
+  // ══ LA LUCE ══ (lib/luce.js) — ?grafica=alta|media|leggera la impone; se no quella trovata l'ultima volta
+  const chiesta=new URLSearchParams(location.search).get("grafica"), L0=GRAFICHE.includes(chiesta)?chiesta:GRAFICHE.includes(citta.grafica)?citta.grafica:senzaScheda()?"leggera":"alta";
+  const fili=[]; { let k=0; const metti=(r0,r1,n,y,s)=>{ for(let i=0;i<n;i++){ const a=(k*2.39996)%(Math.PI*2), r=Math.sqrt(r0*r0+((k*0.618)%1)*(r1*r1-r0*r0)); k++; fili.push([Math.sin(a)*r,y(r),Math.cos(a)*r,s]); } };
+    const Rc=(COLLINA.r**2+COLLINA.h**2)/(2*COLLINA.h); metti(1.2,COLLINA.r-0.05,2600,r=>COLLINA.h-Rc+Math.sqrt(Rc*Rc-r*r)-0.02,0.2);
+    for(let i=0;i<5200;i++){ const a=(i*2.39996)%(Math.PI*2), r=Math.sqrt(25.7**2+((i*0.618)%1)*(36.6**2-25.7**2)), x=Math.sin(a)*r, z=Math.cos(a)*r; if(suStrada(x,z)) continue; if(PALAZZI.some(P=>Math.hypot(P.x-x,P.z-z)<(P.w+P.d)/3.2)) continue; fili.push([x,0,z,0.24]); } }
+  const luce=accendi({renderer,S,cielo:vecchioCielo,luci:{emisfero,sole:luna},livello:L0,piazza:scena._piazza,prato:scena._prato,collina:scena._collina,erba:fili});
+  luce.metteAloni(scena._lampioni.map(([x,z])=>[x,4.3,z]),{misura:3.6,colore:0xffb566,forza:0.85});
+  luce.metteChiazze(scena._lampioni.map(([x,z])=>[x,0,z]),4.2,0x6b3f1c);
+  { const a=luce.metteAloni(scena._luciole,{misura:1.15,colore:0x2aa8ff,forza:0.42}); S.remove(a); scena._chioma.add(a); }
+  { const m=scena._acqua.material; m.color.set(0x0d5a78); m.roughness=0.08; m.metalness=0.15; m.opacity=0.62; m.emissiveIntensity=0.5; }
+  scena.grafica=()=>luce.livello; scena.mettiGrafica=l=>{ if(GRAFICHE.includes(l)){ luce.metti(l); citta.grafica=l; salva(); } };
+  // ══ MIRARE E SPARARE ══ (JJ, 1/1/2027, col pad: L2 mira, R2 spara) — scintille di luce: illuminano, non fanno male a nessuno
+  const VEL={x:0,z:0}, MIRA={v:0,voglio:false}; let CAMPO=0;
+  const colpi=[], schizzi=[]; let ultimoColpo=0;
+  const gColpo=new THREE.SphereGeometry(0.07,10,8), mColpo=new THREE.MeshBasicMaterial({color:0xd8fbff,toneMapped:false});
+  const mAlone=new THREE.SpriteMaterial({map:luce.alone,color:0x38c8ff,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
+  const lampo=new THREE.PointLight(0x48cae4,0,9,2); S.add(lampo);
+  function spara(){ const ora=performance.now(); if(ora-ultimoColpo<230||attiva||seduto||fogliAperto) return false; ultimoColpo=ora;
+    const da=new THREE.Vector3(), mano=tu.userData.ossiN&&tu.userData.ossiN.hand_r; tu.updateMatrixWorld(true); if(mano&&MIRA.v>0.5) mano.getWorldPosition(da); else da.set(tu.position.x+Math.sin(tu.rotation.y)*0.4,tu.position.y+1.35,tu.position.z+Math.cos(tu.rotation.y)*0.4);
+    // dove guarda il mirino: muri, oppure per terra, oppure lontano
+    const vr=new THREE.Vector3(); cam.getWorldDirection(vr); if(MIRA.v<0.3){ vr.set(Math.sin(tu.rotation.y),0.02,Math.cos(tu.rotation.y)); ray.set(da,vr); } else ray.set(cam.position,vr); ray.far=90;
+    const h=ray.intersectObjects(muri,false)[0], fine=h?h.point.clone():ray.ray.at(90,new THREE.Vector3()); ray.far=Infinity; if(vr.y<-0.01){ const t=-ray.ray.origin.y/vr.y, p=ray.ray.at(t,new THREE.Vector3()); if(p.distanceTo(ray.ray.origin)<fine.distanceTo(ray.ray.origin)) fine.copy(p); }
+    const m=new THREE.Mesh(gColpo,mColpo), a=new THREE.Sprite(mAlone); a.scale.setScalar(1.5); m.add(a); m.position.copy(da); m.userData.inLuce=a.userData.inLuce=true; S.add(m); const d=fine.clone().sub(da), l=d.length(); colpi.push({m,d:d.normalize(),resta:l,colpito:l<88}); scena._sparati=(scena._sparati||0)+1; return true; }
+  function volano(dt){ let acceso=null;
+    for(let i=colpi.length-1;i>=0;i--){ const c=colpi[i], p=Math.min(c.resta,48*dt); c.m.position.addScaledVector(c.d,p); c.resta-=p; acceso=c.m.position; if(c.resta>0.01) continue; S.remove(c.m); colpi.splice(i,1);
+      if(c.colpito){ const n=26, pos=new Float32Array(n*3), vel=[]; for(let k=0;k<n;k++){ pos.set(c.m.position.toArray(),k*3); vel.push(new THREE.Vector3((Math.random()-.5)*5,Math.random()*4.5,(Math.random()-.5)*5).addScaledVector(c.d,-1.6)); }
+        const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(pos,3)); const q=new THREE.Points(g,new THREE.PointsMaterial({map:luce.alone,size:0.34,color:0x8fe9ff,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false})); q.frustumCulled=false; S.add(q); schizzi.push({q,vel,t:0}); } }
+    for(let i=schizzi.length-1;i>=0;i--){ const z=schizzi[i]; z.t+=dt; const P=z.q.geometry.attributes.position; z.vel.forEach((v,k)=>{ v.y-=11*dt; let y=P.getY(k)+v.y*dt; if(y<0.05){ y=0.05; v.y*=-0.35; v.x*=0.6; v.z*=0.6; } P.setXYZ(k,P.getX(k)+v.x*dt,y,P.getZ(k)+v.z*dt); }); P.needsUpdate=true; z.q.material.opacity=Math.max(0,1-z.t/0.8); acceso=acceso||vT.fromBufferAttribute(P,0);
+      if(z.t>0.8){ S.remove(z.q); z.q.geometry.dispose(); z.q.material.dispose(); schizzi.splice(i,1); } }
+    if(acceso) lampo.position.copy(acceso); lampo.intensity=insegue(lampo.intensity,acceso?26:0,18,dt);
+    MIRA.v=insegue(MIRA.v,MIRA.voglio&&!seduto&&!fogliAperto&&!attiva?1:0,11,dt); if(MIRA.v<0.004) MIRA.v=0; $("mirino").style.opacity=MIRA.v>0.05?String(MIRA.v):"0";
+    const u=tu.userData; if(MIRA.v>0.02){ u.alzato=true; u.miraSu=true; u.braccia[1].rotation.x=-1.45*MIRA.v; } else if(u.miraSu){ u.miraSu=u.alzato=false; } }
+  scena.spara=spara; scena.sparati=()=>scena._sparati||0; scena.mira=v=>{ MIRA.voglio=!!v; return MIRA.v; };
   let sulTetto=false; const TETTO=(PALAZZI.find(P=>P.id==="torre").h)+0.4;
   function passo(){
     const dt=Math.min(orologio.getDelta(),0.2), t=orologio.elapsedTime; // anche a pochi fotogrammi si cammina alla velocità giusta
-    nuotano(t,dt);
+    nuotano(t,dt); if(!attiva||attiva.esterno) luce.prima(tu.position.x,tu.position.z,t,dt,l=>{ citta.grafica=l; salva(); });
     if(attiva && !attiva.esterno){ passoDentro(dt); return; }
     if(attiva){ tStanza+=dt; const H=innerHeight, W=innerWidth;
       camStanza.fov=70; camStanza.aspect=W/H; camStanza.setViewOffset(W,H,0,0.34*H,W,H); camStanza.updateProjectionMatrix();
       const a=tStanza*0.18; camStanza.position.set(attiva.x+Math.sin(a)*attiva.r, attiva.h, attiva.z+Math.cos(a)*attiva.r); camStanza.lookAt(attiva.x,attiva.y,attiva.z);
       if(scena._globo) scena._globo.rotation.y+=dt*0.35; if(scena._chioma) scena._chioma.rotation.y+=dt*0.04;
-      renderer.render(S,camStanza); return; }
+      luce.disegna(camStanza); return; }
     // input
     let [mx,my]=ingresso();
     const fx=-Math.sin(stato.yaw), fz=-Math.cos(stato.yaw);
@@ -3250,6 +3337,8 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
         const ya=Math.atan2(-vx,-vz); let dy=ya-stato.yaw; dy=Math.atan2(Math.sin(dy),Math.cos(dy)); stato.yaw+=dy*Math.min(1,dt*2.2); } }
     if(seduto && vel>0){ seduto=null; tu.position.y=0; vicinoPrima=null; }   // muovendo il cerchio ci si alza
     if(seduto){ posaSeduta(tu); tu.position.y=altezzaSeduta(tu); const o=avantiInPanchina(tu), fx=Math.sin(seduto.rot), fz=Math.cos(seduto.rot); tu.position.x=seduto.x+fx*o; tu.position.z=seduto.z+fz*o; }   // ogni fotogramma: se la skin arriva dopo, l'anca cambia
+    // l'inerzia (1/1/2027): si parte e ci si ferma come una persona, non da 0 a 6 m/s in un fotogramma
+    if(seduto||!libero) VEL.x=VEL.z=0; else { const q=inerzia(VEL,vx*vel||0,vz*vel||0,dt); if(q>0){ vx=VEL.x/q; vz=VEL.z/q; } vel=q; }
     if(vel>0){ tu.position.x+=vx*vel*dt; tu.position.z+=vz*vel*dt;
       if(sulTetto){ const T=porte.torre, P=PALAZZI.find(q=>q.id==="torre"), c=Math.cos(P.rot), s2=Math.sin(P.rot), lim=P.w/2-0.7;
         let lx=(tu.position.x-T.cx)*c-(tu.position.z-T.cz)*s2, lz=(tu.position.x-T.cx)*s2+(tu.position.z-T.cz)*c;
@@ -3257,8 +3346,9 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
         tu.position.x=T.cx+lx*c+lz*s2; tu.position.z=T.cz-lx*s2+lz*c; }
       else spingiFuori(tu.position,0.45);
       if(!sulTetto) tu.position.y=0;
-      const ry=Math.atan2(vx,vz); let dr=ry-tu.rotation.y; dr=Math.atan2(Math.sin(dr),Math.cos(dr)); tu.rotation.y+=dr*Math.min(1,dt*12); if(!gesto(tu,vel)) cammina(tu,vel*dt*1.9); }
-    else if(!seduto){ if(!gesto(tu,0)) fermo(tu); }
+      const ry=MIRA.v>0.3?stato.yaw+Math.PI:Math.atan2(vx,vz); tu.rotation.y+=giroCorto(ry-tu.rotation.y)*(1-Math.exp(-dt*11)); if(!gesto(tu,vel)) cammina(tu,vel*dt*1.9,vel); }
+    else if(!seduto){ if(MIRA.v>0.3) tu.rotation.y+=giroCorto(stato.yaw+Math.PI-tu.rotation.y)*(1-Math.exp(-dt*11)); if(!gesto(tu,0)) fermo(tu); }
+    if(!seduto) guardaVerso(tu,Math.abs(giroCorto(stato.yaw+Math.PI-tu.rotation.y))>2.2?0:giroCorto(stato.yaw+Math.PI-tu.rotation.y),dt);
 
     // chi passeggia
     for(const p of passanti){
@@ -3267,7 +3357,7 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
       p.tempo=(p.tempo||0)+dt;
       if(d<0.3 || p.tempo>Math.max(6,d)){ p.meta=null; p.attesa=1+Math.random()*4; continue; }   // arrivato, o incastrato: un'altra meta
       p.m.position.x+=dx/d*1.4*dt; p.m.position.z+=dz/d*1.4*dt; spingiFuori(p.m.position,0.4);
-      const ry=Math.atan2(dx,dz); let dr=ry-p.m.rotation.y; dr=Math.atan2(Math.sin(dr),Math.cos(dr)); p.m.rotation.y+=dr*Math.min(1,dt*6); cammina(p.m,1.4*dt*1.9);
+      const ry=Math.atan2(dx,dz); let dr=ry-p.m.rotation.y; dr=Math.atan2(Math.sin(dr),Math.cos(dr)); p.m.rotation.y+=dr*Math.min(1,dt*6); cammina(p.m,1.4*dt*1.9,1.4);
     }
 
     // vicino a una porta?
@@ -3290,13 +3380,16 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
       bersaglio.set(tu.position.x,q+1.6+Math.max(0,0.18-stato.pitch)*95,tu.position.z);
       dir.set(Math.sin(stato.yaw)*cp, Math.sin(stato.pitch), Math.cos(stato.yaw)*cp).normalize();
       const testa=new THREE.Vector3(tu.position.x,q+1.6,tu.position.z); ray.set(testa,dir); ray.far=dist; const muro=ray.intersectObjects(muri,false); if(muro.length) dist=Math.max(1.2,muro[0].distance-0.4);
-      ideale.set(tu.position.x,q+1.6,tu.position.z).addScaledVector(dir,dist); if(ideale.y<q+0.5) ideale.y=q+0.5; ray.far=Infinity; }
-    if(scena._fotoDa){ cam.position.set(...scena._fotoDa[0]); cam.lookAt(...scena._fotoDa[1]); } else { cam.position.lerp(ideale, Math.min(1,dt*9)); cam.lookAt(bersaglio); }   // _fotoDa: solo per le foto del collaudo
+      if(MIRA.v>0.01){ dist+=(2.3-dist)*MIRA.v; const dx=Math.cos(stato.yaw)*0.62*MIRA.v, dz=-Math.sin(stato.yaw)*0.62*MIRA.v; testa.x+=dx; testa.z+=dz; bersaglio.lerp(vT.copy(testa).addScaledVector(dir,-12),MIRA.v); }   // L2: dalla spalla
+      ideale.copy(testa).addScaledVector(dir,dist); if(ideale.y<q+0.5) ideale.y=q+0.5; ray.far=Infinity; }
+    if(scena._fotoDa){ cam.position.set(...scena._fotoDa[0]); cam.lookAt(...scena._fotoDa[1]); } else { cam.position.lerp(ideale, 1-Math.exp(-dt*(9+8*MIRA.v))); cam.lookAt(bersaglio); }
+    // di corsa il campo si apre un poco, mirando si stringe
+    { const base=innerHeight>innerWidth?68:58, f=base+Math.max(0,Math.hypot(VEL.x,VEL.z)-3.8)*2.6-MIRA.v*20; CAMPO=insegue(CAMPO||base,f,7,dt); if(Math.abs(CAMPO-cam.fov)>0.05){ cam.fov=CAMPO; cam.updateProjectionMatrix(); } } volano(dt)   // _fotoDa: solo per le foto del collaudo
 
     if(scena._globo){ scena._globo.rotation.y+=dt*0.35; scena._globo.position.y=36+Math.sin(t*0.8)*0.4; scena._globo.visible=!sulTetto; }   // sulla terrazza la telecamera ci starebbe dentro
     if(scena._chioma){ scena._chioma.rotation.y+=dt*0.04; }
     if(scena._oro){ const s=1+Math.sin(t*3)*0.18; scena._oro.scale.setScalar(s); }
-    renderer.render(S,cam);
+    luce.disegna(cam);
   }
   // ══ GLI ALTRI ══ — JJ, 5/10: «bisogna fare in modo che si possa entrare nella città insieme ad altri, serve un server».
   // Poi: «farei vedere il nickname sopra all'avatar, non il nome personale, e la chat tra persone indipendente da quella
@@ -3520,15 +3613,55 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
       let fatto=0; if(d>8) m.position.set(r.p.x,r.p.y,r.p.z); else { const k=Math.min(1,dt*6); m.position.x+=dx*k; m.position.z+=dz*k; m.position.y+=(r.p.y-m.position.y)*k; fatto=d*k; }
       let dr=r.p.r-m.rotation.y; dr=Math.atan2(Math.sin(dr),Math.cos(dr)); m.rotation.y+=dr*Math.min(1,dt*10);
       if(r.p.s===2) posaSeduta(m);
-      else if(fatto>0.002) cammina(m,fatto*1.9); else fermo(m); } }
+      else if(fatto>0.002) cammina(m,fatto*1.9,fatto/Math.max(0.008,dt)); else fermo(m); } }
   scena.altri=()=>({stato:PZ.stato, id:PZ.id, appelli:PZ.appelli||0, chip:chipAltri.textContent, chat:chat.map(c=>({n:c.n,x:c.x,mio:c.mio})), visti:[...altri.values()].map(r=>({id:r.id, n:r.n, inScena:!!(r.m&&r.m.parent), dentro:r.m&&r.m.parent===S?"citta":(r.m&&r.m.parent?"stanza":null),
     x:r.m?+r.m.position.x.toFixed(2):null, z:r.m?+r.m.position.z.toFixed(2):null, skin:r.m&&r.m.userData.skin||"classica", seduto:r.p.s===2, re:!!r.re, anello:!!(r.m&&r.m.children.some(c=>c.geometry===ANELLO_G)),
     cartello:!!(r.cartello&&r.cartello.parent===r.m), fumetto:!!r.fumettoDisegnato, silenziato:silenziati.has(r.id)}))});
   collegati();
 
   // si disegna solo se la pagina si vede
+  // ══ IL PAD ══ (lib/pad.js) — in città, nelle stanze, nei menù e nei giochi della Sala. Quello che fa ogni tasto lo fa già un
+  // pulsante della città: il pad li preme, non ha una strada sua
+  const PADS=nuovoPad(); let padPrima=false, padLeva=false, tastiGioco={}, cursore=null, padT=0;
+  const inVista=n=>{ const r=n.getBoundingClientRect(); return r.width>2&&r.height>2&&getComputedStyle(n).visibility!=="hidden"&&!n.disabled; };
+  const scelteIn=c=>[...c.querySelectorAll("button,a[href],input,select,textarea,[role=button]")].filter(inVista);
+  // il tasto più vicino in quella direzione; senza niente scelto, il primo
+  function spostaScelta(c, f){ const v=scelteIn(c); if(!v.length) return; const qui=v.includes(document.activeElement)?document.activeElement:null; let n=v[0];
+    if(qui){ const a=qui.getBoundingClientRect(), cx=a.left+a.width/2, cy=a.top+a.height/2, [dx,dy]=f.su?[0,-1]:f.giu?[0,1]:f.sinistra?[-1,0]:[1,0]; let m=Infinity; n=qui;
+      for(const o of v){ if(o===qui) continue; const b=o.getBoundingClientRect(), x=b.left+b.width/2-cx, y=b.top+b.height/2-cy, av=x*dx+y*dy, lat=Math.abs(x*dy)+Math.abs(y*dx); if(av<3) continue; const p=av+lat*2.2; if(p<m){ m=p; n=o; } } }
+    n.focus({preventScroll:true}); n.scrollIntoView({block:"nearest"}); }
+  function manda(tipo,key){ document.dispatchEvent(new KeyboardEvent(tipo,{key,bubbles:true,cancelable:true})); }
+  function avvisoPad(nome){ const d=el("div",{class:"avviso-pad"}, el("b",{testo:"🎮 Pad collegato"}), el("span",{testo:"✕ salta · L3 accovacciati · ◻ interagisci · ◯ indietro · L2 mira · R2 spara · △ vai a…"})); document.body.append(d); setTimeout(()=>d.remove(),7000); }
+  function usaPad(ora){ const dt=Math.min(0.1,(ora-padT)/1000); padT=ora; let lista=null; try{ lista=navigator.getGamepads?navigator.getGamepads():null; }catch(_){}
+    const P=PADS.leggi(scena._padFinto?[scena._padFinto]:lista, ora);
+    if(!P.c){ if(padPrima){ padPrima=false; document.body.classList.remove("con-pad"); stato.jx=stato.jy=0; MIRA.voglio=false; for(const k in tastiGioco) if(tastiGioco[k]) manda("keyup",k); tastiGioco={}; if(cursore){ cursore.remove(); cursore=null; } } return; }
+    if(!padPrima){ padPrima=true; document.body.classList.add("con-pad"); avvisoPad(P.nome); nascondiAiuto(); }
+    const gioco=$("strato-gioco"), g=P.giu;
+    if(gioco){ MIRA.voglio=false; stato.jx=stato.jy=0; const G=scena._gioco||{}, mappa=NEI_GIOCHI[G.id]||NEI_GIOCHI._;
+      if(g.cerchio){ gioco.querySelector("#gioco-esci")?.click(); return; }
+      const aTocco=["fionda","acchiappa"].includes(G.id)||!G.id, menu=G.finito||G.id==="tris"||!gioco.querySelector("canvas")&&!aTocco;
+      if(menu||G.finito){ if(cursore){ cursore.remove(); cursore=null; } if(Object.keys(P.freccia).length) spostaScelta(gioco,P.freccia); if((g.x||g.quadrato)&&gioco.contains(document.activeElement)) document.activeElement.click(); return; }
+      if(aTocco){ // senza tastiera (Fionda, Acchiappa): la levetta muove un dito, X o R2 lo appoggiano
+        if(!cursore){ cursore=el("div",{class:"cursore-pad"}); cursore.x=innerWidth/2; cursore.y=innerHeight/2; document.body.append(cursore); }
+        const c=cursore, sv=c.giu?420:760; c.x=Math.max(4,Math.min(innerWidth-4,c.x+(P.sx[0]+P.dx[0])*sv*dt)); c.y=Math.max(4,Math.min(innerHeight-4,c.y+(P.sx[1]+P.dx[1])*sv*dt)); c.style.transform=`translate(${c.x}px,${c.y}px)`;
+        const premi=!!(P.tenuto.x||P.tenuto.r2), ev=(t,su)=>su&&su.dispatchEvent(new PointerEvent(t,{pointerId:77,pointerType:"touch",isPrimary:true,bubbles:true,cancelable:true,clientX:c.x,clientY:c.y,buttons:premi?1:0}));
+        if(premi&&!c.giu){ c.giu=document.elementFromPoint(c.x,c.y); ev("pointerdown",c.giu); if(c.giu&&c.giu.tagName==="BUTTON"&&c.giu.isConnected) c.giu.click(); } else if(premi) ev("pointermove",c.giu); else if(c.giu){ ev("pointerup",c.giu); c.giu=null; } return; }
+      for(const n in mappa){ const giuOra=!!(P.dir[n]!==undefined?P.dir[n]:P.tenuto[n]), k=mappa[n]; const altri=Object.keys(mappa).some(m=>m!==n&&mappa[m]===k&&(P.dir[m]!==undefined?P.dir[m]:P.tenuto[m])); const v=giuOra||altri; if(v&&!tastiGioco[k]) manda("keydown",k); else if(!v&&tastiGioco[k]) manda("keyup",k); tastiGioco[k]=v; } return; }
+    if(cursore){ cursore.remove(); cursore=null; } for(const k in tastiGioco) if(tastiGioco[k]) manda("keyup",k); tastiGioco={};
+    // un menù aperto: le frecce scelgono, X o quadrato premono, cerchio chiude
+    const pannello=["conto","nova","insieme"].find(i=>!$(i).hidden), casa=pannello?$(pannello):dialogoAperto?$("dialogo"):cartaAperta?$("stanza"):fogliAperto?$("foglio"):null;
+    if(casa){ MIRA.voglio=false; if(!dialogoAperto) stato.jx=stato.jy=0; if(Object.keys(P.freccia).length) spostaScelta(casa,P.freccia);
+      const sc=dialogoAperto?$("dialogo-testo"):cartaAperta?$("stanza-carta"):casa; if(P.dx[1]&&sc) sc.scrollTop+=P.dx[1]*900*dt;
+      if(g.x||g.quadrato){ if(casa.contains(document.activeElement)&&document.activeElement!==casa) document.activeElement.click(); else spostaScelta(casa,{giu:true}); }
+      if(g.cerchio){ if(pannello) $("chiudi-"+pannello).click(); else if(dialogoAperto) chiudiDialogo(); else if(cartaAperta) chiudiCarta(); else chiudiFoglio(); document.activeElement?.blur?.(); } return; }
+    // in giro
+    if(P.sx[0]||P.sx[1]){ stato.jx=P.sx[0]; stato.jy=P.sx[1]; padLeva=true; stato.meta=null; dentro.meta=null; } else if(padLeva){ stato.jx=stato.jy=0; padLeva=false; }
+    const lento=1-0.55*MIRA.v; stato.yaw-=P.dx[0]*Math.abs(P.dx[0])**0.6*2.9*lento*dt; if(!attiva) stato.pitch=Math.min(1.3,Math.max(-0.22,stato.pitch+P.dx[1]*Math.abs(P.dx[1])**0.6*1.7*lento*dt));
+    MIRA.voglio=!!P.tenuto.l2; if(P.tenuto.r2&&spara()) try{ const v=(lista||[]).find&&[...lista].find(q=>q&&q.vibrationActuator); v&&v.vibrationActuator.playEffect("dual-rumble",{duration:70,strongMagnitude:0.25,weakMagnitude:0.5}).catch(()=>{}); }catch(_){}
+    if(g.x) salta(); if(g.l3||g.r3) giu(); if(g.quadrato&&!$("entra").hidden) $("entra").click(); if(g.triangolo&&!stanzaAperta) $("vai").click();
+    if(g.cerchio){ if(stanzaAperta&&scena.sedutoAlBar&&scena.sedutoAlBar()) scena.alzatiDalBar(); else if(stanzaAperta) esciStanza(); else if(seduto){ seduto=null; tu.position.y=0; vicinoPrima=null; } else if(GESTO.giu) giu(); } }
   let fotogrammi=0;
-  renderer.setAnimationLoop(()=>{ if(document.hidden) return; const ora=performance.now(); scena._luci.forEach(l=>{ l.visible=(ora%1400)<700; }); passo(); passoAltri(); fotogrammi++; if(fotogrammi===2) $("carica").classList.add("via"); });
+  renderer.setAnimationLoop(()=>{ if(document.hidden) return; const ora=performance.now(); scena._luci.forEach(l=>{ l.visible=(ora%1400)<700; }); usaPad(ora); passo(); passoAltri(); fotogrammi++; if(fotogrammi===2) $("carica").classList.add("via"); });
   scena.pronta=true; scena.fotogrammi=()=>fotogrammi;
 }
 let rivesti=()=>{};

@@ -1,4 +1,4 @@
-"""Collaudo del pad nella città di prova (citta-prova.html), con un pad finto che preme i tasti (1/1/2027).   python3 collaudo/pad.py
+"""Collaudo del pad nella città (citta.html), con un pad finto che preme i tasti (1/1/2027).   python3 collaudo/pad.py
 JJ: X salta, l'analogico si accovaccia, L2 mira, R2 spara, quadrato interagisce, cerchio torna indietro.
 La lettura del pad da sola è provata in collaudo/movimento.mjs, senza browser."""
 import asyncio,sys,os,json,time
@@ -21,7 +21,7 @@ async def main():
         await pg.add_init_script("localStorage.setItem('jjavis-citta',JSON.stringify({mestiere:'corriere',vestito:'corriere',giroVisto:true}))")
         await pg.route("**/*",rotta)
         if os.environ.get("LENTO"): await (await c.new_cdp_session(pg)).send("Emulation.setCPUThrottlingRate",{"rate":int(os.environ["LENTO"])})   # come il computer di Hera
-        await pg.goto(BASE+"citta-prova.html?grafica=leggera"); await pg.wait_for_function("window.CITTA&&window.CITTA.pronta",timeout=180000); await pg.wait_for_timeout(9000); await pg.wait_for_function("CITTA.tuo&&CITTA.skinTua().ossi&&CITTA.gesto().clip",timeout=120000)
+        await pg.goto(BASE+"citta.html?grafica=leggera"); await pg.wait_for_function("window.CITTA&&window.CITTA.pronta",timeout=180000); await pg.wait_for_timeout(9000); await pg.wait_for_function("CITTA.tuo&&CITTA.skinTua().ossi&&CITTA.gesto().clip",timeout=120000)
         N={"x":0,"o":1,"q":2,"t":3,"l2":6,"r2":7,"l3":10,"su":12,"giu":13,"sx":14,"dx":15}
         async def pad(t=(),assi=(0,0,0,0),ms=600):
             bt=[1 if i in [N[k] for k in t] else 0 for i in range(17)]
