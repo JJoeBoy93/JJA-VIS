@@ -263,7 +263,7 @@ function avvia(campo, api){
   }
 
   // il 3D (palco3d.js, scene3d.js): finché non è pronto, o se il telefono non ce la fa, resta il disegno piatto qui sotto
-  import("./palco3d.js").then(m => m.monta("incastri", campo, cv)).then(t => { if (fermo) t.ferma(); else { tre = t; misura(); } }).catch(() => {});
+  import("./palco3d.js").then(m => m.monta("incastri", campo, cv)).then(t => { if (fermo) t.ferma(); else { tre = t; misura(); } }).catch(() => {}).finally(() => api.pronto && api.pronto());
   function disegna(dt){
     const {l, a, cs, bx, by, px, pw} = G;
     if (tre && !tre.disegna({s, celle, ombra:s.pezzo && ombra(s), eventi:accaduti, G}, dt)){ tre.ferma(); tre = null; } accaduti = [];
@@ -343,7 +343,7 @@ function avvia(campo, api){
 }
 
 export const gioco = {
-  id:"incastri", nome:"Incastri", cabinato:{schermo:"I T L", colore:"#9D4EDD"},
+  palco:true, id:"incastri", nome:"Incastri", cabinato:{schermo:"I T L", colore:"#9D4EDD"},
   regole:"Dall'alto scendono pezzi fatti di 4 blocchi: componi file piene e spariranno. Tocca a sinistra o a destra per spostare il pezzo, al centro per ruotarlo, scorri in giù per farlo cadere subito (o usa i quattro tasti sotto). L'ombra ti mostra dove cadrà. Una fila vale 100 punti, due insieme 300, tre 500, quattro 800 — per il livello. Ogni 10 file sali di livello e si cade più veloci. Finisce quando un pezzo nuovo non entra. Un gettone ogni 400 punti, fino a 25 a partita.",
   massimo:25, gettoni, avvia,
 };

@@ -310,7 +310,7 @@ function avvia(campo, api){
   }
 
   // il 3D (palco3d.js, scene3d.js): finché non è pronto, o se il telefono non ce la fa, resta il disegno piatto qui sotto
-  import("./palco3d.js").then(m => m.monta("spazio", campo, cv)).then(t => { if (fermo) t.ferma(); else { tre = t; misura(); } }).catch(() => {});
+  import("./palco3d.js").then(m => m.monta("spazio", campo, cv)).then(t => { if (fermo) t.ferma(); else { tre = t; misura(); } }).catch(() => {}).finally(() => api.pronto && api.pronto());
   function disegna(dt){
     const {l, a} = s;
     if (tre && !tre.disegna({s, scudo:scudo(s), COL:BONUS, eventi:accaduti, gioca:fase === "gioco"}, dt)){ tre.ferma(); tre = null; } accaduti = [];
@@ -417,7 +417,7 @@ function avvia(campo, api){
 }
 
 export const gioco = {
-  id:"spazio", nome:"Assalto dallo spazio", cabinato:{schermo:"🚀 👾", colore:"#00B4D8"},
+  palco:true, id:"spazio", nome:"Assalto dallo spazio", cabinato:{schermo:"🚀 👾", colore:"#00B4D8"},
   regole:"La tua navicella spara da sola: trascina il dito per spostarla a destra e a sinistra. Abbatti le ondate di nemici: 👾 lento 10 punti, 🛸 a zig-zag 20, 👽 che spara 30. Ogni 4 ondate arriva un capo 🐙 da 200 punti. Hai 3 vite. Dai nemici abbattuti cadono bonus (prendili con la navicella): 🛡️ scudo per 5 secondi, ⚡ spari più veloci, 🔱 più colpi insieme a ventaglio, e nuovi spari: 🔦 raggio laser, 🚀 missili a ricerca, 🔮 plasma che attraversa i nemici. Riprendere lo stesso bonus sale di livello (fino al 3), dura 12 secondi e scende di un livello a ogni vita persa. Più vai avanti, più si fa dura. Un gettone ogni 40 punti, fino a 25 a partita.",
   massimo:25, gettoni, avvia,
 };

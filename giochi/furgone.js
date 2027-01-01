@@ -96,7 +96,7 @@ function avvia(campo, api){
   box.append(tela, comandi); campo.appendChild(box);
   const ctx = tela.getContext("2d");
 
-  const st = {stato:nuovo(), partito:false, pausa:false, fermo:false, raf:0, timer:null, ultimo:0, W:0, H:0, x:null, scossa:0, lampo:0, testo:"", punti:-1, tre:null, lenti:0};
+  const st = {stato:nuovo(), partito:false, pausa:false, fermo:false, raf:0, timer:null, ultimo:0, W:0, H:0, x:null, scossa:0, lampo:0, testo:"", punti:-1, tre:null};
   const ascolti = [];
   const ascolta = (bersaglio, ev, fa, opz) => { bersaglio.addEventListener(ev, fa, opz); ascolti.push([bersaglio, ev, fa, opz]); };
 
@@ -240,7 +240,8 @@ function avvia(campo, api){
   function disegna(dt){
     const {W, H} = st;
     ctx.save(); ctx.clearRect(0, 0, W, H);
-    if (st.tre) st.tre.disegna(st.stato, dt, SALTO, st.partito && !st.pausa); else {
+    if (st.tre && !st.tre.disegna(st.stato, dt, SALTO, st.partito && !st.pausa)){ st.tre.ferma(); st.tre = null; }   // non ce la fa: il disegno piatto
+    if (!st.tre){
     if (st.scossa > 0) ctx.translate((Math.random() - 0.5) * 12 * st.scossa, (Math.random() - 0.5) * 12 * st.scossa);
     disegnaFondo();
     const cose = st.stato.cose.slice().sort((a, b) => b.y - a.y);
@@ -277,12 +278,9 @@ function avvia(campo, api){
     }
     st.scossa = Math.max(0, st.scossa - dt * 1.5); st.lampo = Math.max(0, st.lampo - dt * 3);
     disegna(dt);
-    // il telefono arranca (sotto 20 fotogrammi al secondo per tre secondi): prima il 3D leggero (niente ombre), poi il disegno
-    // piatto. La partita continua
-    if (st.tre && st.partito && dt > 0){ st.lenti = dt > 0.05 ? st.lenti + dt : Math.max(0, st.lenti - dt); if (st.lenti > 3){ st.lenti = 0; st.tre.ferma(); st.tre = null; if (!st.leggero){ st.leggero = true; accendi3d(); } } }
   }
 
-  function accendi3d(){ import("./furgone3d.js").then(m => { if (st.fermo || st.tre) return; const t = m.crea(box, {leggero:!!st.leggero}); t.misura(st.W, st.H); st.tre = t; }).catch(() => {}); }
+  function accendi3d(){ import("./furgone3d.js").then(m => { if (st.fermo || st.tre) return; const t = m.crea(box); t.misura(st.W, st.H); st.tre = t; }).catch(() => {}).finally(() => api.pronto && api.pronto()); }
   accendi3d();
   misura(); aggiornaBarra();
   api.esito("Tocca la strada per partire.");
@@ -298,7 +296,7 @@ function avvia(campo, api){
 }
 
 export const gioco = {
-  id:"furgone", nome:"Il furgone in fuga", cabinato:{schermo:"🚚💨", colore:"#00B4D8"},
+  palco:true, id:"furgone", nome:"Il furgone in fuga", cabinato:{schermo:"🚚💨", colore:"#00B4D8"},
   regole:"Guida il furgone di Athena Trasporti su una strada a tre corsie. Scorri a sinistra o a destra (o usa ◀ ▶) per cambiare corsia, in su (o ⤒) per saltare le transenne basse. Auto e cantieri non si saltano: uno schianto e la corsa finisce. Più vai avanti, più si corre. Punti: un punto ogni 10 metri e 5 per ogni pacco 📦 preso. Un gettone ogni 10 punti, fino a 25 a partita.",
   massimo:25, gettoni:p => Math.floor(p / 10), avvia,
 };

@@ -62,7 +62,8 @@ export function serpente(P){
     for (let i = 0; i < 34; i++) fiori.metti(Math.abs(Math.sin(i * 12.9898) * 43758.5) % 1 * C * L, -(Math.abs(Math.sin(i * 78.233) * 12543.1) % 1) * F * L, -L * 0.36, 1, 1, 0.6, 0, 0, 0, ["#fff3c4", "#ffb3c7", "#c9d8ff"][i % 3]);
     const pezzi = [s.testa, ...s.corpo]; if (s.passi !== passiPrima){ da = prima || pezzi; prima = pezzi; passiPrima = s.passi; } if (s.passi === 0){ da = prima = pezzi; }
     if (s.punti > mang){ P.scintille((s.testa.x + 0.5) * L, -(s.testa.y + 0.5) * L, 10, ["#ffd60a", "#fff3b0"], s.punti - mang > 1 ? 40 : 18, 170); } mang = s.punti;
-    const k = s.vivo ? Math.min(1, f) : 1, n = pezzi.length, pos = pezzi.map((p, i) => { const q = da[i] || p, e = Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > 1.5 ? p : q; return [(e.x + (p.x - e.x) * k + 0.5) * L, -(e.y + (p.y - e.y) * k + 0.5) * L]; });
+    const k0 = s.vivo ? Math.min(1, f / 0.55) : 1, k = k0 * (2 - k0),   // la testa arriva nella casella a metà passo, non alla fine: se no si vede in ritardo e si svolta tardi
+       n = pezzi.length, pos = pezzi.map((p, i) => { const q = da[i] || p, e = Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > 1.5 ? p : q; return [(e.x + (p.x - e.x) * k + 0.5) * L, -(e.y + (p.y - e.y) * k + 0.5) * L]; });
     if (!s.vivo){ if (!morto) { P.scuoti(10); P.scintille(pos[0][0], pos[0][1], 8, ["#ff4d6d", "#ffd0d8"], 46, 240); } morto += dt; } else morto = 0;
     // due palle per casella: il corpo è continuo, e si assottiglia in coda
     for (let i = n - 1; i >= 0; i--) for (const m of i < n - 1 ? [0, 0.5] : [0]){ const a = pos[i], b = pos[Math.min(n - 1, i + 1)], j = i + m, q = (j < 0.4 ? 1.12 : 0.92 - 0.42 * Math.pow(j / n, 2)) * (1 + 0.035 * Math.sin(t * 8 - j * 1.1)), strisce = Math.floor(j) % 3 === 0; c2.set(s.vivo ? (strisce ? "#ffd21a" : "#12a9d6") : "#7c3040"); anello.metti(a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m, j < 0.4 ? L * 0.1 : 0, q, q, q * 0.92, 0, 0, 0, c2.getHex()); }

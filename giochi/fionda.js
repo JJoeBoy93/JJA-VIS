@@ -341,7 +341,7 @@ function avvia(campo, api){
 
   const dim = () => tre && tre.misura(l, a, ox, oy, k);
   // il 3D (palco3d.js, scene3d.js): finché non è pronto, o se il telefono non ce la fa, resta il disegno piatto qui sotto
-  import("./palco3d.js").then(m => m.monta("fionda", campo, cv)).then(t => { if (fermo) t.ferma(); else { tre = t; dim(); } }).catch(() => {});
+  import("./palco3d.js").then(m => m.monta("fionda", campo, cv)).then(t => { if (fermo) t.ferma(); else { tre = t; dim(); } }).catch(() => {}).finally(() => api.pronto && api.pronto());
   function disegna(dt){
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (tre){ let pouch = {x:ANCORA.x, y:ANCORA.y}; const v = tira && vista === "gioco" ? velocitaTiro(tira) : null;
@@ -409,7 +409,7 @@ function avvia(campo, api){
 }
 
 export const gioco = {
-  id:"fionda", nome:"La fionda", cabinato:{schermo:"SASSI", colore:"#FFD60A"},
+  palco:true, id:"fionda", nome:"La fionda", cabinato:{schermo:"SASSI", colore:"#FFD60A"},
   regole:"Trascina il dito all'indietro e lascia: il sasso parte, e più tiri più va lontano (guida i puntini). Fai cadere i mostriciattoli viola dai fortini: il ghiaccio si rompe con poco, il legno con un colpo forte, la pietra quasi mai. Hai 3-5 sassi per livello, 8 livelli. Più avanti: il sasso che si divide in tre (toccalo in volo), quello che accelera (toccalo in volo) e quello pesante che sfonda la pietra. Mostriciattolo 500 punti, blocco rotto 50, ogni sasso avanzato 1000. Un gettone ogni 1000 punti, fino a 25 a partita.",
   massimo:25, gettoni, avvia,
 };

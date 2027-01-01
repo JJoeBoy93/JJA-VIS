@@ -1,13 +1,14 @@
 // Il furgone in fuga, in 3D (1/1/2027). Solo il disegno: le regole restano in furgone.js. La strada va verso −z; «y» della logica
 // = metri davanti al furgone. Se il telefono non ce la fa, furgone.js resta al disegno di prima (crea() lancia un errore).
 import * as THREE from "three";
+import { fluidita, ombreVia, prepara, FINEZZA } from "./palco3d.js";
 const CORSIA = 3.1, LONTANO = 175;
 const TINTE = [0xc8202c, 0x2f8fd0, 0x5fa35a, 0xe8e8ea];
 
-export function crea(casa, { leggero = false } = {}){
+export function crea(casa){
   const tela = document.createElement("canvas"); tela.className = "furgone-3d"; tela.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
   const R = new THREE.WebGLRenderer({canvas:tela, antialias:true, powerPreference:"high-performance"});
-  casa.prepend(tela); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.1; R.shadowMap.enabled = !leggero; R.shadowMap.type = THREE.PCFSoftShadowMap;
+  casa.prepend(tela); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.1; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
   const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, 0.1, 420), via = [];
   const std = (c, o = {}) => { const m = new THREE.MeshStandardMaterial({color:c, roughness:0.6, ...o}); via.push(m); return m; };
   const luce = (c, k = 1) => { const m = new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(k), toneMapped:false}); via.push(m); return m; };
@@ -97,8 +98,14 @@ export function crea(casa, { leggero = false } = {}){
 
   const st = {x:0, yaw:0, roll:0, schianto:0, pacchi:0, cx:0};
   const segue = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-dt * k));
-  function misura(w, h){ R.setPixelRatio(Math.min(window.devicePixelRatio || 1, leggero ? 1 : 1.6)); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  const F2 = fluidita(); let largo = 0, alto0 = 0, perso = false; tela.addEventListener("webglcontextlost", () => { perso = true; });
+  // tutto pronto prima di partire: una cosa per tipo e una scintilla, disegnate una volta e messe via (se no si compilano in corsa)
+  { const prove = []; for (const c of [...TINTE.map((_, tinta) => ({tipo:"auto", tinta})), {tipo:"transenna"}, {tipo:"cantiere"}, {tipo:"pacco"}]) for (let n = 0; n < 2; n++){ const tipo = c.tipo === "auto" ? "auto" + c.tinta : c.tipo, g = fabbrica[c.tipo](c); g.userData.tipo = tipo; g.position.set(0, 0, -20); S.add(g); prove.push(g); (scorta[tipo] = scorta[tipo] || []).push(g); }
+    esplodi(0, -50, -20, 0xffffff, 2, 1); if (F2.gradino >= 2) ombreVia(R, S); prepara(R, S, cam); for (const g of prove) S.remove(g); }
+  function misura(w, h){ largo = w; alto0 = h; R.setPixelRatio(Math.min(window.devicePixelRatio || 1, FINEZZA[F2.gradino])); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  // torna false quando il telefono non ce la fa: furgone.js passa al disegno piatto. Il gradino cambia senza ricostruire la scena
   function disegna(s, dt, SALTO, partito){
+    if (perso) return false; const cambio = F2.conta(); if (cambio === "basta") return false; if (cambio === "scendi"){ misura(largo, alto0); if (F2.gradino >= 2) ombreVia(R, S); }
     const t = s.tempo, metri = s.metri; asfalto.offset.y = (metri / 16) % 1; giraGiostre(metri);
     const meta = (s.corsia - 1) * CORSIA, prima = st.x; st.x = segue(st.x, meta, 9, dt); const lato = dt > 0 ? (st.x - prima) / dt : 0;
     st.yaw = segue(st.yaw, -lato * 0.022, 10, dt); st.roll = segue(st.roll, lato * 0.012, 8, dt);
@@ -118,6 +125,6 @@ export function crea(casa, { leggero = false } = {}){
     const veloce = Math.min(1, Math.max(0, (s.velocita - 14) / 28)), alta = cam.aspect < 0.8; st.cx = segue(st.cx, st.x * 0.72, 5, dt); const sc = s.finito ? Math.max(0, 1 - st.schianto * 1.4) * 0.5 : veloce * 0.02;
     cam.position.set(st.cx + (Math.random() - 0.5) * sc, (alta ? 5.0 : 3.7) + alto * 0.3 + (Math.random() - 0.5) * sc, alta ? 9.6 : 7.6); cam.lookAt(st.cx * 0.9 + st.x * 0.1, alta ? 0.5 : 1.3, -8); cam.rotation.z += -lato * 0.0022;
     const fov = (alta ? 64 : 56) + veloce * 13; if (Math.abs(fov - cam.fov) > 0.05){ cam.fov = fov; cam.updateProjectionMatrix(); }
-    R.render(S, cam); }
+    R.render(S, cam); return true; }
   return {tela, misura, disegna, cose:() => vive.size, ferma(){ via.forEach(x => x.dispose && x.dispose()); S.traverse(o => o.isInstancedMesh && o.dispose()); R.dispose(); R.forceContextLoss(); tela.remove(); }};
 }

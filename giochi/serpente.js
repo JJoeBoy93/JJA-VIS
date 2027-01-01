@@ -71,7 +71,7 @@ const STILE = `
 .serpente .serpente-frecce button:active{background:color-mix(in srgb,var(--accento) 30%,#0b1a2a);color:#e6f6ff}`;
 const FRECCE = [["su","▲","Su"],["sinistra","◀","Sinistra"],["giu","▼","Giù"],["destra","▶","Destra"]];
 const CHIAVI = {ArrowUp:"su", ArrowDown:"giu", ArrowLeft:"sinistra", ArrowRight:"destra"};
-const SCORRI = 24, ATTESA_FINE = 1400;
+const SCORRI = 14, ATTESA_FINE = 1400, GRAZIA = 110;   // GRAZIA: i millesimi in più per svoltare quando il passo dopo è uno schianto
 
 function avvia(campo, api){
   if (!document.getElementById("stile-serpente")){ const s = document.createElement("style"); s.id = "stile-serpente"; s.textContent = STILE; document.head.appendChild(s); }
@@ -126,11 +126,12 @@ function avvia(campo, api){
   function giro(ora){
     if (st.fermo) return;
     st.raf = requestAnimationFrame(giro);
-    const dt = st.ultimo == null ? 0 : Math.min(250, ora - st.ultimo); st.ultimo = ora;
+    const dt = st.ultimo == null ? 0 : Math.min(100, ora - st.ultimo); st.ultimo = ora;   // un intoppo del telefono non fa saltare caselle
     if (st.partito && !st.pausa && !finita(st.s)){
       st.s = invecchia(st.s, dt); st.acc += dt;
       const ogni = 1000 / velocita(st.s.punti);
-      while (st.acc >= ogni && !finita(st.s)){ st.acc -= ogni; avanza(st.coda.shift() || st.s.direzione); }
+      // un passo solo per fotogramma: due insieme vorrebbero dire una casella mai vista. E davanti al muro si aspetta un attimo
+      if (st.acc >= ogni){ const d = st.coda[0] || st.s.direzione; if (st.acc >= ogni + GRAZIA || passo(st.s, d).vivo){ st.coda.shift(); st.acc = Math.min(st.acc - ogni, ogni * 0.5); avanza(d); } }
     }
     disegna(ora);
   }
@@ -148,21 +149,21 @@ function avvia(campo, api){
   }
 
   // il 3D (palco3d.js, scene3d.js): finché non è pronto, o se il telefono non ce la fa, resta il disegno piatto qui sotto
-  import("./palco3d.js").then(m => m.monta("serpente", campo, tela)).then(t => { if (st.fermo) t.ferma(); else { st.tre = t; } }).catch(() => {});
+  import("./palco3d.js").then(m => m.monta("serpente", campo, tela)).then(t => { if (st.fermo) t.ferma(); else { st.tre = t; } }).catch(() => {}).finally(() => api.pronto && api.pronto());
   // ── il disegno: tutto in codice, forme e testo
   function disegna(ora){
     misura();
     const {w, h, dpr} = st, s = st.s; if (!w || !h) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const dt = st.oraPrima ? Math.min(0.1, (ora - st.oraPrima) / 1000) : 0; st.oraPrima = ora;
-    if (st.tre) ctx.clearRect(0, 0, w, h); else { ctx.fillStyle = "#07131f"; ctx.fillRect(0, 0, w, h); }
+    const scritte = !st.partito || st.pausa; if (st.tre){ if (scritte || st.sporco) ctx.clearRect(0, 0, w, h); st.sporco = scritte; } else { ctx.fillStyle = "#07131f"; ctx.fillRect(0, 0, w, h); }
     const sotto = pad.offsetHeight + 20, area = Math.max(60, h - sotto);
     const cella = Math.max(4, Math.floor(Math.min((w - 16) / s.larghezza, (area - 12) / s.altezza)));
     const W = cella * s.larghezza, H = cella * s.altezza, ox = Math.round((w - W) / 2), oy = Math.max(6, Math.round((area - H) / 2));
     const X = x => ox + x * cella, Y = y => oy + y * cella;
     if (st.tre){ const k = [w, h, ox, oy, cella].join(); if (k !== st.misTre){ st.misTre = k; st.tre.misura(w, h, ox, oy, cella / 20); }
       if (!st.tre.disegna({s, f:st.acc * velocita(s.punti) / 1000}, dt)){ st.tre.ferma(); st.tre = null; } }
-    if (!st.tre){
+    if (!st.tre){ st.sporco = true;
     // la scacchiera
     ctx.fillStyle = "#0b1a2a"; ctx.fillRect(ox, oy, W, H);
     ctx.fillStyle = "rgba(255,255,255,0.025)";
@@ -212,11 +213,11 @@ function avvia(campo, api){
   api.punti(0); scriviTempo(); api.esito("Scorri col dito o usa le frecce per partire.");
   misura(); st.raf = requestAnimationFrame(giro);
   return { ferma(){ st.fermo = true; if (st.tre) st.tre.ferma(); cancelAnimationFrame(st.raf); clearTimeout(st.timer); via.forEach(f => f()); via.length = 0; if (ro) ro.disconnect(); },
-    get punti(){ return st.s.punti; } };
+    get punti(){ return st.s.punti; }, get stato(){ return st.s; } };   // stato: per il collaudo
 }
 
 export const gioco = {
-  id:"serpente", nome:"Serpentone", cabinato:{schermo:"🐍 ●", colore:"#00B4D8"},
+  palco:true, id:"serpente", nome:"Serpentone", cabinato:{schermo:"🐍 ●", colore:"#00B4D8"},
   regole:"Guida il serpente sulla griglia: scorri il dito nella direzione, o usa le quattro frecce. Mangia i gettoni di JJA-VIS e ti allunghi; se tocchi il bordo o te stesso, è finita. Non puoi tornare indietro di colpo. Ogni 5 punti va più veloce. Ogni tanto spunta un gettone d'oro: vale 3, ma sparisce dopo 5 secondi. Un gettone per punto, fino a 25 a partita.",
   massimo:25, gettoni:p => p, avvia,
 };

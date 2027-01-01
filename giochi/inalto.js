@@ -252,7 +252,7 @@ function avvia(campo, api){
 
   const dim = () => tre && tre.misura(s.l, s.a);
   // il 3D (palco3d.js, scene3d.js): finché non è pronto, o se il telefono non ce la fa, resta il disegno piatto qui sotto
-  import("./palco3d.js").then(m => m.monta("inalto", campo, cv)).then(t => { if (fermo) t.ferma(); else { tre = t; dim(); } }).catch(() => {});
+  import("./palco3d.js").then(m => m.monta("inalto", campo, cv)).then(t => { if (fermo) t.ferma(); else { tre = t; dim(); } }).catch(() => {}).finally(() => api.pronto && api.pronto());
   function disegna(dt){
     const {l, a} = s, cielo = sfondo(s.punti);
     if (tre && !tre.disegna({s, cielo, eventi:accaduti, BASE_Y}, dt)){ tre.ferma(); tre = null; } accaduti = [];
@@ -316,7 +316,7 @@ function avvia(campo, api){
 }
 
 export const gioco = {
-  id:"inalto", nome:"In alto!", cabinato:{schermo:"IN ALTO", colore:"#48CAE4"},
+  palco:true, id:"inalto", nome:"In alto!", cabinato:{schermo:"IN ALTO", colore:"#48CAE4"},
   regole:"Il tuo personaggino salta da solo di piattaforma in piattaforma: trascina il dito a destra e a sinistra per guidarlo (uscendo da un lato rientri dall'altro). Rimbalzi solo cadendo su una piattaforma, mai da sotto. Alcune si muovono, altre si sbriciolano dopo un salto; le molle ti lanciano altissimo. Più in alto incontri mostri volanti: evitali, o schiacciali saltandoci sopra. Se vedi un razzo, prendilo! Più sali, più le piattaforme sono rade, e lo sfondo cambia con l'altezza. Se cadi sotto il bordo dello schermo è finita. Un punto per ogni metro; un gettone ogni 100 punti, fino a 25 a partita.",
   massimo:25, gettoni, avvia,
 };

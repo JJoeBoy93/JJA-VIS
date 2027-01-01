@@ -191,6 +191,7 @@ body.con-insieme #joy,body.con-insieme #entra,body.con-insieme #vai{opacity:0;po
 #strato-gioco .fondo button{font:700 16px/1 var(--f-titoli);color:#07131f;background:#00B4D8;border:0;padding:12px 18px;cursor:pointer}
 #campo-gioco{position:relative;flex:1;overflow:hidden;touch-action:none}
 #campo-gioco.in-3d .pezzo-gioco{opacity:0}
+#campo-gioco .gioco-attesa{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:#07131f;color:var(--tenue);font:800 20px/1.3 var(--f-titoli)}
 #campo-gioco img{position:absolute;width:64px;height:64px;border-radius:50%;cursor:pointer;filter:drop-shadow(0 0 10px #00B4D8)}
 /* la chat di Twitch: uno strato suo, a tutto schermo, niente sopra, niente trasformazioni né trasparenze (Twitch spegne lo scrivere se è coperta) */
 #strato-cinema{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#000;padding:calc(env(safe-area-inset-top,0px) + 8px) 0 env(safe-area-inset-bottom,0px)}
@@ -1192,14 +1193,14 @@ function giocaAcchiappa(){
   L=document.createElement("div"); L.id="strato-gioco";
   L.innerHTML='<div class="barra-gioco"><span>🪙 <b id="gioco-punti">0</b> · <span id="gioco-tempo">25</span> s <span id="gioco-buff"></span></span><button type="button" class="pulsante" id="gioco-esci">Esci</button></div><div id="campo-gioco"></div><p id="gioco-esito" style="text-align:center;margin:10px;min-height:1.2em">Prendi i gettoni, non le bombe 💣</p>';
   document.body.appendChild(L); document.body.classList.add("con-twitch");
-  const ora=()=>Date.now(), inizio=ora(), st={punti:0, fine:inizio+GIOCO.durata*1000, finito:false, turboFino:0, x2Fino:0, bombe:0}; scena._gioco=st;
+  const ora=()=>Date.now(); let inizio=ora(); const st={punti:0, fine:inizio+GIOCO.durata*1000, finito:false, turboFino:0, x2Fino:0, bombe:0}; scena._gioco=st;
   const campo=$("campo-gioco"), buff=()=>{ const b=[]; if(ora()<st.turboFino) b.push("⚡ turbo"); if(ora()<st.x2Fino) b.push("×2"); $("gioco-buff").textContent=b.length?" · "+b.join(" "):""; };
   // il 3D (giochi/palco3d.js, scene3d.js): i pezzi da toccare restano questi, che diventano invisibili; se non parte, si vedono
   let tre=null, presi=[], rafG=0; const icona=new Image(); icona.src=ICONA_URL; const velo=document.createElement("div"); velo.hidden=true; campo.append(velo);
-  import("./giochi/palco3d.js").then(m=>m.monta("acchiappa",campo,velo)).then(t=>{ if(st.finito){ t.ferma(); return; } tre=t; campo.classList.add("in-3d"); let L0=0, prima=0;
+  import("./giochi/palco3d.js").then(m=>m.monta("acchiappa",campo,velo)).then(t=>{ if(st.finito||st.via){ t.ferma(); return; } tre=t; campo.classList.add("in-3d"); let L0=0, prima=0;
     const gira=a=>{ if(!tre) return; const r=campo.clientWidth*1e4+campo.clientHeight; if(r!==L0){ L0=r; tre.misura(campo.clientWidth,campo.clientHeight); }
       const dt=prima?Math.min(0.05,(a-prima)/1000):0; prima=a; const pezzi=[...campo.querySelectorAll(".pezzo-gioco")].map(e=>({tipo:e.dataset.tipo,x:e.offsetLeft+32,y:e.offsetTop+32,eta:(ora()-e._nato)/1000,resta:(e._nato+e._resta-ora())/1000}));
-      if(!tre.disegna({pezzi,icona,eventi:presi,turbo:st.turbo()},dt)){ spegni3D(); return; } presi=[]; rafG=requestAnimationFrame(gira); }; rafG=requestAnimationFrame(gira); }).catch(()=>{});
+      if(!tre.disegna({pezzi,icona,eventi:presi,turbo:st.turbo()},dt)){ spegni3D(); return; } presi=[]; rafG=requestAnimationFrame(gira); }; rafG=requestAnimationFrame(gira); }).catch(()=>{}).finally(()=>parte());
   const spegni3D=()=>{ cancelAnimationFrame(rafG); if(tre){ tre.ferma(); tre=null; } campo.classList.remove("in-3d"); };
   const tipoACaso=()=>{ let r=Math.random(); for(const [t,p] of GIOCO.probabilita){ if(r<p) return t; r-=p; } return "gettone"; };
   st.prendi=tipo=>{ if(st.finito) return;
@@ -1220,7 +1221,9 @@ function giocaAcchiappa(){
     mostraClassifica(campo, st.punti, "acchiappa", st, tastiFinePartita(giocaAcchiappa,esci)); };
   const esci=()=>{ fine(); L.remove(); document.body.classList.remove("con-twitch"); ridisegnaCarta(); };
   st.fine2=fine; st.turbo=()=>ora()<st.turboFino; st.x2=()=>ora()<st.x2Fino;
-  giro(); st.t2=setInterval(()=>{ const s=Math.max(0,Math.ceil((st.fine-ora())/1000)); $("gioco-tempo").textContent=s; buff(); if(s<=0) fine(); },250);
+  // i 25 secondi partono quando il gioco si vede, non mentre si prepara
+  const alza=tendina(campo), parte=()=>{ if(st.via||st.finito) return; st.via=true; alza(); inizio=ora(); st.fine=inizio+GIOCO.durata*1000; giro(); }; setTimeout(parte,8000);
+  st.t2=setInterval(()=>{ if(!st.via) return; const s=Math.max(0,Math.ceil((st.fine-ora())/1000)); $("gioco-tempo").textContent=s; buff(); if(s<=0) fine(); },250);
   $("gioco-esci").addEventListener("click",esci);
 }
 
@@ -1250,6 +1253,10 @@ const cabinatoGioco=(id,i)=>({id:"gioco-"+id, get nome(){ const g=SALA.moduli[id
         SALA.errori[id]?AZIONI(bottone("Riprova",()=>{ delete SALA.errori[id]; ridisegnaSala(); })):null)]; }
     return [BLOCCO(H3(g.nome), P(g.regole), AZIONI(bottone("Gioca",()=>giocaSala(id))), NOTA(`Il tuo record: ${recordDi(id)} · Hai ${citta.gettoni} gettoni.`))]; },
   domande:()=>[["Classifica",()=>classificaTesto(id)]]});
+// la tendina mentre il gioco in 3D si prepara (JJ, 1/1/2027: «partono con la vecchia versione in 2D e poi diventano in 3D»): si vede
+// solo il gioco pronto. Sotto la tendina non si tocca e non si preme niente; se tarda oltre 8 secondi si comincia lo stesso
+function tendina(campo){ const T=el("div",{class:"gioco-attesa",role:"status",testo:"Preparo il gioco…"}), ferma=e=>{ if(!T.isConnected){ removeEventListener("keydown",ferma,true); return; } if(e.key!=="Escape") e.stopImmediatePropagation(); };
+  campo.append(T); addEventListener("keydown",ferma,true); let via=()=>{ via=()=>{}; clearTimeout(tardi); requestAnimationFrame(()=>requestAnimationFrame(()=>{ T.remove(); removeEventListener("keydown",ferma,true); })); }; const tardi=setTimeout(()=>via(),8000); return ()=>via(); }
 async function giocaSala(id){
   let L=$("strato-gioco"); if(L) L.remove();
   L=document.createElement("div"); L.id="strato-gioco";
@@ -1269,9 +1276,9 @@ async function giocaSala(id){
   L.querySelector("#gioco-esci").addEventListener("click",esci);
   const api={punti:n=>{ if(st.finito) return; st.punti=Math.max(0,Math.floor(Number(n)||0)); scrivi("#gioco-punti",st.punti); },
     tempo:t=>{ if(!st.finito) scrivi("#gioco-tempo",t); }, esito:t=>{ if(!st.finito) scrivi("#gioco-esito",t); },
-    fine:p=>fine(p===undefined?st.punti:p), ora:()=>Date.now()};
+    fine:p=>fine(p===undefined?st.punti:p), ora:()=>Date.now(), pronto:()=>{ st.pronto=true; if(st.alza) st.alza(); }};
   try{ delete SALA.errori[id]; const g=await caricaGioco(id); if(st.finito||!L.isConnected) return;
-    scrivi("#gioco-esito",""); st.partita=g.avvia(campo,api)||{ferma(){}}; }
+    scrivi("#gioco-esito",""); st.partita=g.avvia(campo,api)||{ferma(){}}; if(g.palco&&!st.pronto) st.alza=tendina(campo); }
   catch(e){ if(!L.isConnected) return; st.finito=true; campo.textContent=""; scrivi("#gioco-esito","");
     campo.append(el("div",{class:"gioco-errore",style:"max-width:420px;margin:40px auto;padding:0 16px;text-align:center;font:500 17px/1.5 var(--f-testo)"},
       el("p",{style:"font:800 22px/1.2 var(--f-titoli);color:var(--oro)",testo:"Questo gioco adesso non si carica"}),
@@ -3671,7 +3678,10 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
     if(g.x) salta(); if(g.l3||g.r3) giu(); if(g.quadrato&&!$("entra").hidden) $("entra").click(); if(g.triangolo&&!stanzaAperta) $("vai").click();
     if(g.cerchio){ if(stanzaAperta&&scena.sedutoAlBar&&scena.sedutoAlBar()) scena.alzatiDalBar(); else if(stanzaAperta) esciStanza(); else if(seduto){ seduto=null; tu.position.y=0; vicinoPrima=null; } else if(GESTO.giu) giu(); } }
   let fotogrammi=0;
-  renderer.setAnimationLoop(()=>{ if(document.hidden) return; const ora=performance.now(); scena._luci.forEach(l=>{ l.visible=(ora%1400)<700; }); usaPad(ora); passo(); passoAltri(); fotogrammi++; if(fotogrammi===2) apri(); });
+  renderer.setAnimationLoop(()=>{ if(document.hidden) return; const ora=performance.now(); scena._luci.forEach(l=>{ l.visible=(ora%1400)<700; }); usaPad(ora);
+    // mentre si gioca alla Sala la città sotto sta ferma: disegnarle insieme toglieva metà della fluidità al gioco (JJ, 1/1/2027, il serpentone a scatti)
+    if($("strato-gioco")){ passoAltri(); fotogrammi++; return; }
+    passo(); passoAltri(); fotogrammi++; if(fotogrammi===2) apri(); });
   // gli scatti dei primi secondi (JJ, 1/1/2027): la schermata spariva e i materiali si compilavano mentre si camminava. Ora si aspetta
   // che i modelli siano arrivati (al massimo 5 secondi), si prepara tutto e poi si apre. Se qualcosa va storto si apre lo stesso
   async function apri(){ const limite=performance.now()+5000, via=()=>{ $("carica").classList.add("via"); luce.parte(orologio.elapsedTime); scena.aperta=true; };

@@ -439,7 +439,7 @@ function avvia(campo, api){
     ctx.fillStyle = ar.tipo === "pistola" ? C.tenue : C.oro; ctx.fillText(ar.tipo === "pistola" ? ar.nome : `${ar.nome} ${Math.ceil(s.arma.fino - s.t)}s`, 12, y + 44);
   }
   // il 3D (palco3d.js, scene3d.js): finché non è pronto, o se il telefono non ce la fa, resta il disegno piatto qui sotto
-  import("./palco3d.js").then(m => m.monta("raffica", campo, cv)).then(t => { if (fermo) t.ferma(); else { tre = t; misura(); } }).catch(() => {});
+  import("./palco3d.js").then(m => m.monta("raffica", campo, cv)).then(t => { if (fermo) t.ferma(); else { tre = t; misura(); } }).catch(() => {}).finally(() => api.pronto && api.pronto());
   function disegna(dt){
     ctx.clearRect(0, 0, l, a);
     const bersaglioCam = limita(s.soldato.x - visW * 0.38, 0, Math.max(0, s.lunghezza + 40 - visW));
@@ -492,7 +492,7 @@ function avvia(campo, api){
 }
 
 export const gioco = {
-  id:"raffica", nome:"Raffica", cabinato:{schermo:"RAFFICA", colore:"#FFB703"},
+  palco:true, id:"raffica", nome:"Raffica", cabinato:{schermo:"RAFFICA", colore:"#FFB703"},
   regole:"Un soldato corre verso destra tra robot e rovine: ◀ ▶ per correre, SALTA, SPARA (tienilo premuto per la raffica) e GRANATA (poche, fanno area). Robot a terra 50 punti, droni 80, torrette 100, prigioniero liberato 200; ogni 3 livelli un mezzo corazzato da 1000. Rompi le casse per armi a tempo (mitragliatrice, fucile a pallini, lanciafiamme) e granate. Hai 3 vite: un colpo ti rende intoccabile per 1,5 secondi, una buca costa una vita. Un gettone ogni 300 punti, fino a 25 a partita.",
   massimo:25, gettoni, avvia,
 };

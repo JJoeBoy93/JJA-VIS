@@ -269,7 +269,7 @@ function avvia(campo, api){
     ctx.arcTo(x, y + h, x, y, rr); ctx.arcTo(x, y, x + w, y, rr); ctx.closePath(); };
 
   // il 3D (palco3d.js, scene3d.js): finché non è pronto, o se il telefono non ce la fa, resta il disegno piatto qui sotto
-  import("./palco3d.js").then(m => m.monta("mattoni", campo, cv)).then(t => { if (fermo) t.ferma(); else { tre = t; misura(); } }).catch(() => {});
+  import("./palco3d.js").then(m => m.monta("mattoni", campo, cv)).then(t => { if (fermo) t.ferma(); else { tre = t; misura(); } }).catch(() => {}).finally(() => api.pronto && api.pronto());
   function disegna(dt){
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (tre && !tre.disegna({s, eventi:accaduti}, dt)){ tre.ferma(); tre = null; } accaduti = [];
@@ -353,7 +353,7 @@ function avvia(campo, api){
 }
 
 export const gioco = {
-  id:"mattoni", nome:"Rompimattoni", cabinato:{schermo:"MATTONI", colore:"#FFD60A"},
+  palco:true, id:"mattoni", nome:"Rompimattoni", cabinato:{schermo:"MATTONI", colore:"#FFD60A"},
   regole:"Trascina il dito per muovere la racchetta e tieni su la pallina: rompi tutti i mattoni! Dove la pallina tocca la racchetta decide l'angolo del rimbalzo. Alcuni mattoni vogliono 2 o 3 colpi (10, 20, 30 punti), quelli di ferro non si rompono. Dai mattoni cadono bonus da prendere con la racchetta: L racchetta larga, 3 tre palline, S pallina lenta, F racchetta che spara. Hai 3 vite; ogni livello finito vale 500 punti, e la pallina accelera piano col tempo. Un gettone ogni 200 punti, fino a 25 a partita.",
   massimo:25, gettoni, avvia,
 };
