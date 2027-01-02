@@ -3309,7 +3309,7 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
   const fili=[]; { let k=0; const metti=(r0,r1,n,y,s)=>{ for(let i=0;i<n;i++){ const a=(k*2.39996)%(Math.PI*2), r=Math.sqrt(r0*r0+((k*0.618)%1)*(r1*r1-r0*r0)); k++; fili.push([Math.sin(a)*r,y(r),Math.cos(a)*r,s]); } };
     const Rc=(COLLINA.r**2+COLLINA.h**2)/(2*COLLINA.h); metti(1.2,COLLINA.r-0.05,2600,r=>COLLINA.h-Rc+Math.sqrt(Rc*Rc-r*r)-0.02,0.2);
     for(let i=0;i<5200;i++){ const a=(i*2.39996)%(Math.PI*2), r=Math.sqrt(25.7**2+((i*0.618)%1)*(36.6**2-25.7**2)), x=Math.sin(a)*r, z=Math.cos(a)*r; if(suStrada(x,z)) continue; if(PALAZZI.some(P=>Math.hypot(P.x-x,P.z-z)<(P.w+P.d)/3.2)) continue; fili.push([x,0,z,0.24]); } }
-  const luce=accendi({renderer,S,cielo:vecchioCielo,luci:{emisfero,sole:luna},livello:L0,piazza:scena._piazza,prato:scena._prato,collina:scena._collina,erba:fili,acqua:scena._acqua});
+  const luce=accendi({renderer,S,cielo:vecchioCielo,luci:{emisfero,sole:luna},livello:L0,piazza:scena._piazza,prato:scena._prato,collina:scena._collina,erba:fili,acqua:scena._acqua,senzaScheda:!chiesta&&senzaScheda()});
   luce.metteAloni(scena._lampioni.map(([x,z])=>[x,4.3,z]),{misura:3.6,colore:0xffb566,forza:0.85});
   luce.metteChiazze(scena._lampioni.map(([x,z])=>[x,0,z]),4.2,0x6b3f1c);
   { const a=luce.metteAloni(scena._luciole,{misura:1.15,colore:0x2aa8ff,forza:0.42}); S.remove(a); scena._chioma.add(a); }

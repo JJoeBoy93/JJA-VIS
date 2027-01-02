@@ -672,7 +672,10 @@ async def main():
             for(let i=0;i<30;i++) G.prendi('gettone'); r.prima=G.punti; G.fine2(); return r; })()""")
         prova("la bomba fa perdere i gettoni della partita (JJ: «qualche bomba che ti fa perdere le monete guadagnate»)", gc["cinque"] == 5 and gc["dopoBomba"] == 0, gc)
         prova("col ×2 ogni gettone vale doppio, e il turbo si accende", gc["x2"] and gc["conX2"] == 4 and gc["turbo"], gc)
-        await p.wait_for_selector("#gioco-classifica", timeout=10000); await p.wait_for_timeout(1500)
+        await p.wait_for_selector("#gioco-classifica", timeout=10000)
+        try: await p.wait_for_function("document.getElementById('gioco-classifica').innerText.includes('record')", timeout=15000)
+        except Exception: pass
+        await p.wait_for_timeout(600)
         fin = await p.inner_text("#gioco-classifica")
         prova("a fine partita c'è il record, e la classifica o perché non c'è (qui il server è spento)", "record" in fin and ("Classifica" in fin or "non risponde" in fin), fin)
         # 25/10: alla prima partita il record si batte sempre → +5 di premio (giochi/fine.js), scritto nell'esito. Prima era «== g1 + 25».
@@ -711,7 +714,8 @@ async def main():
                 await p.wait_for_selector("#gioco-classifica", timeout=10000); f_ok = True
             except Exception:
                 f_ok = False
-            await p.wait_for_timeout(800)
+            try: await p.wait_for_function("(document.getElementById('gioco-classifica')||{innerText:''}).innerText.includes('record')", timeout=15000)   # la scritta, non 800 ms d'orologio
+            except Exception: pass
             prova(f"«{gid}»: a fine partita il record e la classifica, e nessun errore in console", f_ok and "record" in await p.inner_text("#gioco-classifica") and len(err) == prima, err[prima:][:3])
             await p.click("#gioco-esci"); await p.wait_for_timeout(300)
             prova(f"«{gid}»: «Esci» chiude lo strato", not await p.evaluate("!!document.getElementById('strato-gioco')"))
