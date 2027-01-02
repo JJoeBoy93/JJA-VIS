@@ -32,6 +32,11 @@ async def main():
                 ok("gli oggetti fermi sono uniti; uno che si muove ne esce e si rivede", u["n"]>150 and u["n"]*.8<u["dopo"]<u["n"] and u["strato"]==1, u)
                 await pg.evaluate("CITTA.mettiGrafica('leggera')"); await pg.wait_for_timeout(1500); await pg.evaluate("CITTA.mettiGrafica('alta')"); await pg.wait_for_timeout(1500)
             ok(f"{nome}: nessun errore", not err, err[:3]); await c.close()
+        # la nitidezza su uno schermo da telefono (JJ, 2/1/2027: «le parole e la definizione è calata di molto rispetto a prima»)
+        c=await b.new_context(viewport={"width":200,"height":360},device_scale_factor=2.75); pg=await c.new_page(); await pg.add_init_script("sessionStorage.setItem('jjavis-conto-dopo','1')"); await pg.route("**/*",rotta); await pg.goto(BASE+"citta.html?grafica=alta"); await pg.wait_for_function("window.CITTA&&window.CITTA.aperta",timeout=120000)
+        n={}
+        for l in ("alta","media","leggera"): n[l]=await pg.evaluate("l=>{ CITTA.mettiGrafica(l); return +(document.querySelector('canvas').width/innerWidth).toFixed(2); }",l)
+        ok("la definizione non scende: almeno 2, 1,8 e 1,5 punti per punto", n["alta"]>=1.99 and n["media"]>=1.79 and n["leggera"]>=1.49, n); await c.close()
         await b.close()
     print(f"\nROSSO {len(ROSSE)}" if ROSSE else "\nVERDE")
 asyncio.run(main())

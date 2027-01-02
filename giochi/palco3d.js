@@ -10,7 +10,8 @@ export function palco(campo, davanti, {fov = 30} = {}){
   const tela = document.createElement("canvas"); tela.className = "palco-3d"; tela.style.cssText = "position:absolute;left:0;top:0;display:block;pointer-events:none";
   const R = new THREE.WebGLRenderer({canvas:tela, antialias:true, powerPreference:"high-performance"});
   if (getComputedStyle(campo).position === "static") campo.style.position = "relative";
-  davanti.style.position = "relative"; davanti.style.zIndex = "1"; campo.prepend(tela);
+  // la tela piatta sta sopra per ordine, senza z-index: con lo z-index copriva le frecce del serpentone (JJ, 2/1/2027)
+  if (getComputedStyle(davanti).position === "static") davanti.style.position = "relative"; campo.prepend(tela);
   R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.1; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
   const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(fov, 1, 1, 6000), radice = new THREE.Group(), via = []; S.add(radice);
   const tieni = x => { via.push(x); return x; };
@@ -70,13 +71,14 @@ export function palco(campo, davanti, {fov = 30} = {}){
 // ── la fluidità, uguale per tutti i giochi ── si conta con l'orologio vero (il dt dei giochi è tagliato). Tre gradini: fine, medio,
 // leggero; se anche leggero va sotto i 15 fotogrammi al secondo si torna al disegno piatto. Il gradino trovato vale per tutta la
 // visita: la partita dopo comincia già giusta, senza cambiare a metà
-export const FINEZZA = [1.5, 1.2, 1];
-let ricordato = 0; try { ricordato = Math.min(2, sessionStorage.getItem("jjavis-giochi-gradino") | 0); } catch (_) {}
+export const FINEZZA = [2, 1.7, 1.4];
+let ricordato = 0; try { ricordato = Math.min(2, sessionStorage.getItem("jjavis-giochi-gradino2") | 0); } catch (_) {}
 export function fluidita(){ let g = ricordato, da = 0, prima = 0, n = 0, piano = 0;
   return {get gradino(){ return g; },
     // torna "scendi" quando il gradino è cambiato, "basta" quando non ce la fa, se no null
     conta(ora = performance.now()){ if (globalThis.__lento) return null; if (!prima || ora - prima > 400){ prima = da = ora; n = 0; return null; } prima = ora; n++; if (ora - da < 1500) return null;
-      const fps = n * 1000 / (ora - da); da = ora; n = 0; if (g < 2){ if (fps >= 42) return null; g++; ricordato = g; try { sessionStorage.setItem("jjavis-giochi-gradino", g); } catch (_) {} return "scendi"; }
+      const fps = n * 1000 / (ora - da); da = ora; n = 0; if (g < 2){ // due finestre di fila sotto i 27: una sola è un intoppo, e col risparmio energetico molti telefoni vanno a 30 fissi
+        if (fps >= 27){ piano = 0; return null; } if (++piano < 2) return null; piano = 0; g++; ricordato = g; try { sessionStorage.setItem("jjavis-giochi-gradino2", g); } catch (_) {} return "scendi"; }
       piano = fps < 15 ? piano + 1 : 0; return piano >= 2 ? "basta" : null; }}; }
 export function ombreVia(R, S){ S.traverse(o => { if (!o.isLight) o.castShadow = false; }); R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; }
 export function prepara(R, S, cam){ const nascosti = [], scartati = []; S.traverse(o => { if (!o.visible){ nascosti.push(o); o.visible = true; } if (o.frustumCulled && !o.isLight){ scartati.push(o); o.frustumCulled = false; } });

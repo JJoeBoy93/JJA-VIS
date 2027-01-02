@@ -66,7 +66,7 @@ export const logica = {LARGHEZZA, ALTEZZA, VEL_MIN, VEL_MAX, OGNI_VEL, VALORE, V
 const STILE = `
 .serpente{position:absolute;inset:0;touch-action:none;user-select:none;-webkit-user-select:none}
 .serpente canvas{position:absolute;inset:0;display:block;touch-action:none}
-.serpente .serpente-frecce{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,1fr);grid-template-areas:". su ." "sinistra giu destra";gap:8px;width:min(92vw,330px)}
+.serpente .serpente-frecce{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,1fr);grid-template-areas:". su ." "sinistra giu destra";gap:8px;width:min(92vw,330px);z-index:2}
 .serpente .serpente-frecce button{min-height:66px;background:#0b1a2a;color:var(--accento);border:2px solid var(--accento);font:800 40px/1 var(--f-titoli);cursor:pointer;padding:0;touch-action:none;border-radius:14px}
 .serpente .serpente-frecce button:active{background:color-mix(in srgb,var(--accento) 30%,#0b1a2a);color:#e6f6ff}`;
 const FRECCE = [["su","▲","Su"],["sinistra","◀","Sinistra"],["giu","▼","Giù"],["destra","▶","Destra"]];

@@ -1837,7 +1837,7 @@ function unisci(g){ g.updateMatrixWorld(true); const per=new Map();
     u.add(new THREE.Mesh(geo,m)); }
   return u; }
 const tela=(w,h)=>{ const c=document.createElement("canvas"); c.width=w; c.height=h; return c; };
-const tex=c=>{ const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=2; return t; };
+const tex=c=>{ const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; return t; };
 
 // ── l'avatar: lo stesso per te, per i passanti e per i manichini ──
 // ── l'avatar: una persona, non un mattoncino (JJ, 4/10: «più forma umana, meno Minecraft, più skin Fortnite»).
@@ -3305,7 +3305,7 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
   // un telefono che disegna senza scheda grafica (e il collaudo) parte da «leggera»
   function senzaScheda(){ try{ const g=renderer.getContext(), e=g.getExtension("WEBGL_debug_renderer_info"); return /swiftshader|llvmpipe|software/i.test(String(e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):"")); }catch(_){ return false; } }
   // ══ LA LUCE ══ (lib/luce.js) — ?grafica=alta|media|leggera la impone; se no quella trovata l'ultima volta
-  const chiesta=new URLSearchParams(location.search).get("grafica"), L0=GRAFICHE.includes(chiesta)?chiesta:GRAFICHE.includes(citta.grafica)?citta.grafica:senzaScheda()?"leggera":"alta";
+  const chiesta=new URLSearchParams(location.search).get("grafica"), L0=GRAFICHE.includes(chiesta)?chiesta:GRAFICHE.includes(citta.grafica)&&citta.graficaV===2?citta.grafica:senzaScheda()?"leggera":"alta";
   const fili=[]; { let k=0; const metti=(r0,r1,n,y,s)=>{ for(let i=0;i<n;i++){ const a=(k*2.39996)%(Math.PI*2), r=Math.sqrt(r0*r0+((k*0.618)%1)*(r1*r1-r0*r0)); k++; fili.push([Math.sin(a)*r,y(r),Math.cos(a)*r,s]); } };
     const Rc=(COLLINA.r**2+COLLINA.h**2)/(2*COLLINA.h); metti(1.2,COLLINA.r-0.05,2600,r=>COLLINA.h-Rc+Math.sqrt(Rc*Rc-r*r)-0.02,0.2);
     for(let i=0;i<5200;i++){ const a=(i*2.39996)%(Math.PI*2), r=Math.sqrt(25.7**2+((i*0.618)%1)*(36.6**2-25.7**2)), x=Math.sin(a)*r, z=Math.cos(a)*r; if(suStrada(x,z)) continue; if(PALAZZI.some(P=>Math.hypot(P.x-x,P.z-z)<(P.w+P.d)/3.2)) continue; fili.push([x,0,z,0.24]); } }
@@ -3314,7 +3314,7 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
   luce.metteChiazze(scena._lampioni.map(([x,z])=>[x,0,z]),4.2,0x6b3f1c);
   { const a=luce.metteAloni(scena._luciole,{misura:1.15,colore:0x2aa8ff,forza:0.42}); S.remove(a); scena._chioma.add(a); }
   { const m=scena._acqua.material; m.color.set(0x0d5a78); m.roughness=0.08; m.metalness=0.15; m.opacity=0.62; m.emissiveIntensity=0.5; }
-  scena.grafica=()=>luce.livello; scena.resa=()=>luce.resa; scena.mettiGrafica=l=>{ if(GRAFICHE.includes(l)){ luce.metti(l); citta.grafica=l; salva(); } };
+  scena.grafica=()=>luce.livello; scena.resa=()=>luce.resa; scena.mettiGrafica=l=>{ if(GRAFICHE.includes(l)){ luce.metti(l); citta.grafica=l; citta.graficaV=2; salva(); } };
   // ══ MIRARE E SPARARE ══ (JJ, 1/1/2027, col pad: L2 mira, R2 spara) — scintille di luce: illuminano, non fanno male a nessuno
   const VEL={x:0,z:0}, MIRA={v:0,voglio:false}; let CAMPO=0;
   const colpi=[], schizzi=[]; let ultimoColpo=0;
@@ -3340,7 +3340,7 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
   let sulTetto=false; const TETTO=(PALAZZI.find(P=>P.id==="torre").h)+0.4;
   function passo(){
     const dt=Math.min(orologio.getDelta(),0.2), t=orologio.elapsedTime; // anche a pochi fotogrammi si cammina alla velocità giusta
-    nuotano(t,dt); VENTO.value=t; if(!attiva||attiva.esterno) luce.prima(tu.position.x,tu.position.z,t,dt,l=>{ citta.grafica=l; salva(); });
+    nuotano(t,dt); VENTO.value=t; if(!attiva||attiva.esterno) luce.prima(tu.position.x,tu.position.z,t,dt,l=>{ citta.grafica=l; citta.graficaV=2; salva(); });
     if(attiva && !attiva.esterno){ passoDentro(dt); return; }
     if(attiva){ tStanza+=dt; const H=innerHeight, W=innerWidth;
       camStanza.fov=70; camStanza.aspect=W/H; camStanza.setViewOffset(W,H,0,0.34*H,W,H); camStanza.updateProjectionMatrix();

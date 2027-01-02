@@ -62,6 +62,21 @@ async def main():
               for(let i=0;i<110;i++){ scorri(40); const s=q(); if(!s) break; if(i%5===0){ const c=document.createElement('canvas'); c.width=c.height=8; const x=c.getContext('2d'); x.drawImage(s,0,0,8,8); const d=x.getImageData(0,0,8,8).data; let m=0; for(let k=0;k<d.length;k+=4) m=Math.max(m,d[k]+d[k+1]+d[k+2]); if(m<12) nero++; } }
               return {tela:q()===T,larga,stretta:T.width,programmi:__prog-prog,nero}; }""")
             ok(f"{g}: avvisa quando è pronto; a 25 fotogrammi al secondo si alleggerisce senza rifare la scena, senza compilare e senza nero", su and r["tela"] and r.get("stretta",9e9)<r.get("larga",0) and r["programmi"]==0 and r["nero"]==0 and not err, (su,r,err[:2])); await c.close()
+        # i tasti sullo schermo si toccano davvero, col DITO, a scena 3D accesa (JJ, 2/1/2027: «non vanno i comandi delle frecce»:
+        # la tela copriva i tasti, e le prove premevano la tastiera)
+        for g in GIOCHI+["furgone"]:
+            c=await b.new_context(viewport={"width":390,"height":700},is_mobile=True,has_touch=True); pg=await c.new_page(); await pg.add_init_script("globalThis.__lento=1"); await pg.route("**/*",rotta); await pg.goto(BASE+"gioco.html"); await pg.evaluate(AVVIA,g)
+            await pg.wait_for_selector(".palco-3d,.furgone-3d",timeout=40000); await pg.wait_for_timeout(600)
+            r=await pg.evaluate("[...document.querySelectorAll('#campo-gioco button')].map(b=>{ const q=b.getBoundingClientRect(); return [b.textContent,document.elementFromPoint(q.x+q.width/2,q.y+q.height/2)===b]; })")
+            ok(f"{g}: i tasti non sono coperti ({len(r)})", all(x[1] for x in r) and (len(r)>0 or g not in ("serpente","furgone")), r)
+            if g=="serpente":
+                v=[]
+                for d in ("destra","su","sinistra","giu"):
+                    q=await pg.evaluate("d=>{const q=document.querySelector(`[data-direzione=${d}]`).getBoundingClientRect(); return [q.x+q.width/2,q.y+q.height/2];}",d); await pg.touchscreen.tap(*q)
+                    try: await pg.wait_for_function("d=>P.stato.direzione===d",arg=d,timeout=6000); v.append(d)
+                    except Exception: pass
+                ok("serpente: toccando le quattro frecce col dito si svolta dalle quattro parti", v==["destra","su","sinistra","giu"], v)
+            await c.close()
         await b.close()
     print(f"\nROSSO {len(ROSSE)}" if ROSSE else "\nVERDE")
 asyncio.run(main())
