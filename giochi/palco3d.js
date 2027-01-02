@@ -71,7 +71,9 @@ export function palco(campo, davanti, {fov = 30} = {}){
 // ── la fluidità, uguale per tutti i giochi ── si conta con l'orologio vero (il dt dei giochi è tagliato). Tre gradini: fine, medio,
 // leggero; se anche leggero va sotto i 15 fotogrammi al secondo si torna al disegno piatto. Il gradino trovato vale per tutta la
 // visita: la partita dopo comincia già giusta, senza cambiare a metà
-export const FINEZZA = [2, 1.7, 1.4];
+// senza scheda grafica (il collaudo, qualche computer vecchio) si disegnano meno punti
+let software = false; try { const g = document.createElement("canvas").getContext("webgl2"), e = g.getExtension("WEBGL_debug_renderer_info"); software = /swiftshader|llvmpipe|software/i.test(String(e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : "")); g.getExtension("WEBGL_lose_context")?.loseContext(); } catch (_) {}
+export const FINEZZA = software ? [1, 0.85, 0.7] : [2, 1.7, 1.4];
 let ricordato = 0; try { ricordato = Math.min(2, sessionStorage.getItem("jjavis-giochi-gradino2") | 0); } catch (_) {}
 export function fluidita(){ let g = ricordato, da = 0, prima = 0, n = 0, piano = 0;
   return {get gradino(){ return g; },

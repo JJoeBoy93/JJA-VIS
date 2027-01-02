@@ -881,7 +881,11 @@ async def main():
             await p.goto(BASE + "citta.html", timeout=60000)
             await p.wait_for_function(f"window.CITTA && window.CITTA.pronta && window.CITTA.skinTua().skin==={json.dumps(sk)} && window.CITTA.skinTua().ossi===true", timeout=60000)
             await p.evaluate("window.CITTA.siedi(0)"); await p.wait_for_timeout(1200)
-            await p.wait_for_function("window.CITTA.seduto().posato", timeout=30000)   # la posa arrivata (clip piena), poi si misura
+            # la posa arrivata, poi si misura. Su una macchina lenta la skin c'è prima delle sue animazioni, e senza animazioni «posato» è
+            # vero subito (2/1/2027: Zeus misurato a mezz'aria): chi ha le animazioni si aspetta che ne stia facendo una
+            try: await p.wait_for_function("(s=>s.clip&&s.posato)(window.CITTA.seduto())", timeout=20000)
+            except Exception: pass
+            await p.wait_for_function("window.CITTA.seduto().posato", timeout=30000)
             sd = await p.evaluate("window.CITTA.seduto()"); sd["sedere"] = await p.evaluate("window.CITTA.sedere()"); sd["panchina"] = await p.evaluate("window.CITTA.inPanchina()")
             prova(f"{sk}: seduta, col bacino sul sedile e il ginocchio piegato (lo stinco scende verso terra)",
                   sd["seduto"] and 0.42 <= sd.get("anca", 0) <= 0.75 and abs(sd.get("ginocchio", 0) - sd["anca"]) < 0.12
