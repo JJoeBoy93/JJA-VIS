@@ -90,6 +90,7 @@ async def nuova(b, modo, piccola=False, soprannome=None, indirizzo=INSIEME, cont
     p.on("console", lambda m: errori.append(m.text) if m.type == "error" and "ERR_FAILED" not in m.text else None)
     await p.goto(BASE + "citta.html" + query, timeout=60000)
     await p.wait_for_function("window.CITTA && window.CITTA.pronta && window.CITTA.fotogrammi()>3", timeout=90000)
+    await p.wait_for_function("window.CITTA.aperta", timeout=90000)   # 2/1/2027: si prova a città aperta; mentre si prepara la pagina è ferma a compilare
     return ctx, p, f, errori
 
 async def altri(p): return await p.evaluate("window.CITTA.altri()")
@@ -146,7 +147,11 @@ async def main():
         n0 = len([m for m in f.arrivati if m.get("t") == "segnala"])
         await p.click("#insieme-segnala button:has-text('Manda la segnalazione')"); await p.wait_for_timeout(300)
         prova("segnalare senza motivo: lo chiede, e non parte niente", "Scegli un motivo" in await p.inner_text("#esito-insieme") and len([m for m in f.arrivati if m.get("t") == "segnala"]) == n0)
-        await p.click("#insieme-segnala button[data-motivo='molestie']"); await p.fill("#insieme-nota", "mi chiede dove abito")
+        await p.click("#insieme-segnala button[data-motivo='molestie']"); await p.fill("#insieme-nota", "mi chiede")
+        f.manda({"t": "arriva", "id": "b9", "n": "Dario", "a": BRUNO, "p": {"x": -6, "z": 9, "r": 0, "y": 0, "s": 0, "l": ""}})
+        await aspetta(p, "A.visti.length===2", 10000); await p.keyboard.type(" dove abito")
+        prova("se arriva qualcuno mentre scrivi la nota, le parole e il cursore restano", await p.input_value("#insieme-nota") == "mi chiede dove abito", await p.input_value("#insieme-nota"))
+        f.manda({"t": "va", "id": "b9"}); await aspetta(p, "A.visti.length===1", 10000)
         await p.click("#insieme-segnala button:has-text('Manda la segnalazione')"); await p.wait_for_timeout(700)
         sg = [m for m in f.arrivati if m.get("t") == "segnala"]
         prova("la segnalazione parte: chi, motivo, nota e le sue frasi che hai visto", sg and sg[-1]["id"] == "b1" and sg[-1]["motivo"] == "molestie" and sg[-1]["nota"] == "mi chiede dove abito" and "Ciao Ada, ci vediamo al Café?" in sg[-1]["visti"], sg[-1:])
@@ -286,6 +291,9 @@ async def main():
         prova("server giù: «da solo · il collegamento non risponde»", await aspetta(p, "A.stato==='giu'&&A.chip.includes('non risponde')", 15000), await altri(p))
         fa = await p.evaluate("window.CITTA.fotogrammi()"); await p.wait_for_timeout(4000)
         prova("e la città continua a girare", await p.evaluate("window.CITTA.fotogrammi()") > fa)
+        for _ in range(60):   # si aspetta il secondo tentativo, non un tempo fisso
+            if len(f.linee) >= 2: break
+            await p.wait_for_timeout(250)
         prova("riprova da sola (dopo 2 s, poi 4, 8… fino a un minuto)", len(f.linee) >= 2, len(f.linee))
         prova("nessun errore JavaScript (server giù)", not err, err[:3])
         await ctx.close()

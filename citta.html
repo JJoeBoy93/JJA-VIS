@@ -3542,7 +3542,11 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
     if(!chat.length) box.append(el("p",{class:"nota",testo:PZ.stato==="dentro"?"Ancora nessun messaggio. Quelli scritti prima che arrivassi non li vedi: non si salvano.":"La chat c'è quando sei con gli altri."}));
     chat.forEach(c=>{ if(!c.mio&&silenziati.has(c.id)) return; box.append(el("div",{class:"msg"+(c.mio?" mio":"")}, el("b",{testo:c.n||"…"}), el("span",{testo:c.x}))); });
     box.scrollTop=box.scrollHeight; }
-  function disegnaInsieme(){ const corpo=$("insieme-corpo"); corpo.textContent=""; const dentro=PZ.stato==="dentro";
+  // il pannello si rifà quando qualcuno entra, esce o cambia vestito: chi sta scrivendo lì dentro non perde né le parole né il cursore
+  function disegnaInsieme(){ const a=document.activeElement, scrive=a&&a.tagName==="INPUT"&&a.id&&$("insieme-corpo").contains(a)?{id:a.id,v:a.type==="checkbox"?null:a.value,da:a.selectionStart,fin:a.selectionEnd}:null;
+    if($("insieme-nota")&&PZ.segnalando) PZ.nota=$("insieme-nota").value;
+    rifaiInsieme(); const n=scrive&&$(scrive.id); if(n){ if(scrive.v!==null&&!n.value) n.value=scrive.v; n.focus({preventScroll:true}); try{ n.setSelectionRange(scrive.da,scrive.fin); }catch(_){} } }
+  function rifaiInsieme(){ const corpo=$("insieme-corpo"); corpo.textContent=""; const dentro=PZ.stato==="dentro";
     if(!conto){ corpo.append(el("p",{testo:"Per stare in città con gli altri serve l'account: così ogni soprannome ha dietro una persona, e chi non rispetta le regole non torna."}),
         el("div",{class:"riga-p"}, bottone("Entra con Google",()=>{ chiudiInsieme(); apriConto(); })));
       $("insieme-scrivi-riga").hidden=true; disegnaChat(); $("esito-insieme").textContent=PZ.errore; return; }
@@ -3581,7 +3585,7 @@ const COLLINA={r:4.2,h:1.0}, ACQUA=[4.2,6.13], MURETTO={r:6.25,alto:0.55}, PANCH
           box.append(m, el("div",{class:"riga-p"},nota), el("div",{class:"riga-p"},
             bottone("Manda la segnalazione",()=>{ if(!PZ.motivo){ PZ.errore="Scegli un motivo."; disegnaInsieme(); return; }
               const visti=chat.filter(c=>c.id===r.id).slice(-5).map(c=>c.x);
-              if(manda({t:"segnala",id:r.id,motivo:PZ.motivo,nota:PZ.nota||"",visti})){ PZ.errore="Mando…"; } else PZ.errore="Non sei collegato: la segnalazione non è partita.";
+              if(manda({t:"segnala",id:r.id,motivo:PZ.motivo,nota:nota.value||PZ.nota||"",visti})){ PZ.errore="Mando…"; } else PZ.errore="Non sei collegato: la segnalazione non è partita.";
               disegnaInsieme(); }),
             bottone("Annulla",()=>{ PZ.segnalando=null; PZ.errore=""; disegnaInsieme(); },true)));
           corpo.append(box); } } }
