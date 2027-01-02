@@ -32,6 +32,13 @@ async def main():
                 ok("gli oggetti fermi sono uniti; uno che si muove ne esce e si rivede", u["n"]>150 and u["n"]*.8<u["dopo"]<u["n"] and u["strato"]==1, u)
                 await pg.evaluate("CITTA.mettiGrafica('leggera')"); await pg.wait_for_timeout(1500); await pg.evaluate("CITTA.mettiGrafica('alta')"); await pg.wait_for_timeout(1500)
             ok(f"{nome}: nessun errore", not err, err[:3]); await c.close()
+        # alleggerirsi non deve togliere ombre ed erba, né ricompilare (era quello lo scatto che faceva scendere ancora: JJ, 2/1/2027)
+        c=await b.new_context(viewport={"width":300,"height":540}); pg=await c.new_page(); err=[]; pg.on("pageerror",lambda e:err.append(str(e)[:300]))
+        await pg.add_init_script("sessionStorage.setItem('jjavis-conto-dopo','1');window.__P=0;{const o=WebGL2RenderingContext.prototype.linkProgram; WebGL2RenderingContext.prototype.linkProgram=function(...a){__P++;return o.apply(this,a);};}"); await pg.route("**/*",rotta); await pg.goto(BASE+"citta.html?grafica=alta"); await pg.wait_for_function("window.CITTA&&window.CITTA.aperta",timeout=120000); await pg.wait_for_timeout(4000)
+        r=await pg.evaluate("async()=>{ const p=__P, v=[]; for(const g of [1,2,3,0]){ CITTA.mettiGradino(g); const f=CITTA.fotogrammi(); while(CITTA.fotogrammi()<f+5) await new Promise(r=>setTimeout(r,60)); const q=CITTA.resa(); v.push([g,q.ombre,q.erba>3000]); } return {v,programmi:__P-p}; }")
+        e=await pg.evaluate("()=>{ const v=Array(24).fill(0); for(const [x,y,z] of CITTA._fili){ const r=Math.hypot(x,z); if(r<4.2) v[(Math.floor((Math.atan2(x,z)+Math.PI)/(2*Math.PI)*8)%8)*3+Math.min(2,Math.floor((r*r-1.44)/(17.3-1.44)*3))]++; } return [Math.min(...v),Math.max(...v)]; }")
+        ok("l'erba copre tutta l'isola dell'Albero, in ogni spicchio", e[0]>100 and e[1]<2*e[0], e)
+        ok("ogni gradino tiene ombre ed erba e non ricompila niente", r["programmi"]==0 and all(x[1] and x[2] for x in r["v"]) and not err, (r,err[:2])); await c.close()
         # la nitidezza su uno schermo da telefono (JJ, 2/1/2027: «le parole e la definizione è calata di molto rispetto a prima»)
         c=await b.new_context(viewport={"width":200,"height":360},device_scale_factor=2.75); pg=await c.new_page(); await pg.add_init_script("sessionStorage.setItem('jjavis-conto-dopo','1')"); await pg.route("**/*",rotta); await pg.goto(BASE+"citta.html?grafica=alta"); await pg.wait_for_function("window.CITTA&&window.CITTA.aperta",timeout=120000)
         n={}

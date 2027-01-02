@@ -21,4 +21,11 @@ function doppioni(testo){ const visti=[], fuori=[]; for(const r of testo.split("
   const m=r.match(/^ *(?:async )?function\*? ?([\w$]+)/); if(m){ const S=visti[q]=visti[q]||new Set(); if(S.has(m[1])) fuori.push(m[1]); S.add(m[1]); } } return fuori; }
 ok(doppioni("function a(){\n  function manda(o){ }\n  x();\n  function manda(t){ }\n}").join()==="manda"&&!doppioni("function a(){\n  function f(){ }\n}\nfunction b(){\n  function f(){ }\n}").length,"il controllo dei doppioni li trova, e solo quelli veri");
 { const d=doppioni(readFileSync(new URL("../citta.html",import.meta.url),"utf8")); ok(!d.length,"citta.html: nessuna funzione ne copre un'altra con lo stesso nome",d); }
+// quanto può il telefono (2/1/2027: si scendeva a cascata fino a perdere erba e ombre)
+{ const {giudice,GRADINI}=await import("../lib/fluido.js"); const corri=(G,ms,sec,scatto=0)=>{ let t=corri.t||0, e=[]; const fine=t+sec; let n=0; while(t<fine){ const dt=(scatto&&n++%25===0?scatto:ms)/1000; t+=dt; const g=G.conta(dt,t); if(g!==null) e.push(g); } corri.t=t; return e; };
+  ok(GRADINI.every(g=>g.punti>=1.5&&g.erba>=.5&&g.ombre<=4),"nessun gradino toglie ombre o erba, né scende sotto 1,5 punti",GRADINI);
+  let G=giudice({}); ok(!corri(G,20,30,300).length,"scatti di 0,3 secondi ogni tanto non fanno scendere"); G=giudice({}); corri.t=0; ok(!corri(G,33.4,40).length,"30 fissi (risparmio energetico): si sta fermi");
+  G=giudice({}); corri.t=0; ok(corri(G,50,60).join()==="2,3","a 20 al secondo si scende un gradino per volta, fino all'ultimo",G.gradino); ok(corri(G,16.7,60).join()==="","e non si risale dove non ce la faceva"); G=giudice({}); corri.t=0; ok(corri(G,16.7,40).join()==="0","a 60 si sale"); }
+// le foglie dell'Albero: attaccate ai rami, ferme in cima e mosse dal vento più scendono
+{ const H=readFileSync(new URL("../citta.html",import.meta.url),"utf8"); ok(!/_chioma\.rotation/.test(H),"la chioma dell'Albero non gira"); }
 console.log(no?`\nROSSO ${no}`:"\nVERDE"); process.exit(no?1:0);
